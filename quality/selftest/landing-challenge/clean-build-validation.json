@@ -1,0 +1,22 @@
+{
+  "variants": [
+    {
+      "variant": "debug",
+      "mainSha256": "de38ef71b167e31d29585489545f4e5dbffc8792e329fe921813c825934d7625",
+      "cleanSha256": "125a40464935b3273575ca4b921dd397d1a0319c31e391743aafbebd2b527250",
+      "comparedEntries": 395,
+      "differences": [],
+      "extraEntries": [],
+      "equivalent": true
+    },
+    {
+      "variant": "release",
+      "mainSha256": "480711015c1f2e72809377825b3084d1262ea51c72366e853a443850dc164363",
+      "cleanSha256": "6a3d925338a502d1cf72aebf81ba551fd697adff7bffac1cb83b6b7a741c2386",
+      "comparedEntries": 391,
+      "differences": [],
+      "extraEntries": [],
+      "equivalent": true
+    }
+  ]
+}

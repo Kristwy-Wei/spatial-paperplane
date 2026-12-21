@@ -1,0 +1,5 @@
+{
+  "debugReceiverAbsentFromDex": true,
+  "soakHarnessAbsentFromDex": true,
+  "bounceHarnessAbsentFromDex": true
+}

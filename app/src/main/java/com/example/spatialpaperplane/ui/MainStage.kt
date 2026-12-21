@@ -26,7 +26,6 @@ import com.example.spatialpaperplane.SHOP_WINDOW
 import com.example.spatialpaperplane.SHOP_TAG
 import com.pico.spatial.core.ecs.*
 import com.pico.spatial.core.ecs.anchor.AnchorTarget
-import com.pico.spatial.core.ecs.event.CollisionEvents
 import com.pico.spatial.core.ecs.simulation.KinematicCollisionReportMode
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.tracking.DataProvider
@@ -79,6 +78,7 @@ fun MainStage() {
             GameplayManager.resume()
             registerSystem<HandThrowSystem>()
             registerSystem<FlightSystem>()
+            registerSystem<LandingChallengeSystem>()
             try {
                 val result = handProvider.start()
                 Log.d(GameConfig.LOG_TAG, "Hand provider: $result")
@@ -87,6 +87,7 @@ fun MainStage() {
                     var initialPlanePlaced = false
                     headProvider.dataFlow.collect { data ->
                         val pose = data.hmdPose
+                        MeshScanManager.observeHead(pose.position)
                         camera.components[TransformComponent::class.java]?.apply {
                             position = worldRoot.convertPositionFrom(pose.position, null)
                             quaternion = worldRoot.convertRotationFrom(pose.rotation, null)
@@ -123,6 +124,7 @@ fun MainStage() {
                 GameState.roomReady = false
                 unregisterSystem<HandThrowSystem>()
                 unregisterSystem<FlightSystem>()
+                unregisterSystem<LandingChallengeSystem>()
                 MeshScanManager.stop()
                 GameplayManager.resetForPause()
             }
@@ -135,14 +137,6 @@ fun MainStage() {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    DisposableEffect(Unit) {
-        onDispose {
-            GameplayManager.collisionCancel?.cancel()
-            GameplayManager.collisionCancel = null
-            GameplayManager.collisionUpdateCancel?.cancel()
-            GameplayManager.collisionUpdateCancel = null
-        }
-    }
     SpatialView(
         modifier = Modifier.fillMaxSize(),
         initial = { content, attachments ->
@@ -150,19 +144,11 @@ fun MainStage() {
             worldRoot.addChild(camera)
             worldRoot.addChild(MeshScanManager.root)
             GameplayManager.initialize(worldRoot, camera)
-            GameplayManager.collisionCancel = content.subscribe(
-                eventType = CollisionEvents.Enter::class.java,
-                subscriber = { event ->
-                    Log.d(GameConfig.LOG_TAG, "Collision Enter: ${event.entityA?.getName()} / ${event.entityB?.getName()}")
-                    GameplayManager.handleCollision(event.entityA, event.entityB, event.position)
-                },
-            )
-            GameplayManager.collisionUpdateCancel = content.subscribe(
-                eventType = CollisionEvents.Update::class.java,
-                subscriber = { event ->
-                    GameplayManager.handleCollision(event.entityA, event.entityB, event.position)
-                },
-            )
+            LandingChallenge.root.components.set(AccessibilityComponent(label = "真实房间落点", value = "尚未准备真实落点")
+                .apply { isAccessibilityElement = true })
+            content.setAccessibilityActions(LandingChallenge.root, "challenge.landing-target") {}
+            // FlightSystem owns swept contacts and responses. Native queued Enter/Update
+            // events must not settle an aircraft that has just reflected from that surface.
             // Keep the compact HUD in the same place relative to the head.
             attachments.entity("paper_plane_hud")?.let { hud ->
                 worldRoot.addChild(hud)
@@ -211,6 +197,8 @@ private fun HudPanel() {
                     fontSize = 15.sp, color = Color.White)
                 Text("飞行结束会结算金币并重生，没有生命次数限制。", fontSize = 14.sp, color = Color.White)
                 Text("单次挑战从 0.5 米开始，达成有额外金币；累计路程解锁新飞机。", fontSize = 14.sp, color = Color.White)
+                Text("看到金色圆环时，投掷让飞机落入圆环。圆环在真实平整表面上，命中加 8 金币；拿过去轻放不算。", fontSize = 14.sp, color = Color.White)
+                Text("墙面、家具边缘最多反弹两次；落地或落到桌面会结束。反弹后命中圆环，每次反弹再加 4 金币。", fontSize = 14.sp, color = Color.White)
                 Button(onClick = { GameState.showHelp = false }) { Text("回到游戏") }
             }
             more -> {
@@ -227,6 +215,7 @@ private fun HudPanel() {
                 Text("挑战纪录 ${"%.2f".format(GameState.bestDistance)} m", fontSize = 14.sp, color = Color.White)
                 Text("累计路程 ${"%.1f".format(GameState.totalDistance)} m", fontSize = 14.sp, color = Color.White)
                 Text("单次挑战 ${GameState.challengeIndex}/${com.example.spatialpaperplane.data.FlightGoals.count}", fontSize = 14.sp, color = Color.White)
+                Text("真实落点命中 ${GameState.landingHits} 次", fontSize = 14.sp, color = Color.White)
                 GameState.nextPlaneToUnlock()?.let { next ->
                     Text("再飞 ${"%.1f".format((next.unlockDistance - GameState.totalDistance).coerceAtLeast(0f))} m 解锁${next.displayName}",
                         fontSize = 14.sp, color = Color.White)

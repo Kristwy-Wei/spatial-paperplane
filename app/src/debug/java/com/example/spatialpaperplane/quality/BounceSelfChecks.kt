@@ -1,0 +1,114 @@
+package com.example.spatialpaperplane.quality
+
+import com.example.spatialpaperplane.data.*
+import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
+import com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory
+import com.example.spatialpaperplane.ecs.systems.BounceMotion
+import com.example.spatialpaperplane.ecs.systems.GameplayManager
+import com.example.spatialpaperplane.manager.MeshScanManager
+import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.resource.ShapeResource
+import com.pico.spatial.core.ecs.simulation.CollisionCastHitMode
+import com.pico.spatial.core.ecs.simulation.CollisionGroup
+import com.pico.spatial.core.math.Vector3
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** 17 checks: reflection rules, reward rules, and a real-room swept-contact flight. */
+internal object BounceSelfChecks {
+    suspend fun run(record: (String, Boolean, Any) -> Unit) {
+        val velocity = Vector3(4f, 0.2f, 1f)
+        val normal = Vector3(-1f, 0f, 0f)
+        val reflected = BounceMotion.reflect(velocity, normal, 0, 0.5f)
+        record("wall-bounce-follows-contact-normal", reflected != null && reflected.velocity.x < 0f &&
+            reflected.velocity.z > 0f, reflected.toString())
+        val glancing = BounceMotion.reflect(Vector3(1f, 0f, 4f), normal, 0, 0.5f)
+        record("glancing-bounce-retains-tangent", glancing != null && glancing.velocity.z > 3f &&
+            glancing.velocity.x < 0f, glancing.toString())
+        record("floor-and-tabletop-settle", listOf(0, 1).all {
+            BounceMotion.reflect(Vector3(3f, -2f, 0f), Vector3.UP, it, 0.5f) == null
+        }, "Horizontal contacts settle before the bounce limit")
+        record("ceiling-settles", BounceMotion.reflect(Vector3(1f, 2f, 0f), -Vector3.UP, 0, 0.5f) == null,
+            "Only walls and furniture-edge normals reflect")
+        record("two-bounce-limit", BounceMotion.reflect(velocity, normal, 1, 0.5f) != null &&
+            BounceMotion.reflect(velocity, normal, 2, 0.5f) == null, "At most two reflections per flight")
+        record("random-bounces-do-not-add-energy", (0..100).all { i ->
+            val response = BounceMotion.reflect(velocity, normal, 0, i / 100f)
+            response != null && response.velocity.length() < velocity.length() &&
+                Vector3.dot(response.velocity, normal) > 0f
+        }, "101 variation samples retain outward velocity and lose kinetic energy")
+        val low = checkNotNull(BounceMotion.reflect(velocity, normal, 0, 0f))
+        val high = checkNotNull(BounceMotion.reflect(velocity, normal, 0, 1f))
+        record("bounce-randomness-is-bounded", (low.velocity - high.velocity).length() in 0.1f..1f,
+            "low=${low.velocity} high=${high.velocity}")
+        record("invalid-normal-cannot-bounce", BounceMotion.reflect(velocity, Vector3.ZERO, 0, 0.5f) == null,
+            "Missing contact normals cannot create a reflection")
+        record("slow-contact-settles", BounceMotion.reflect(Vector3(0.3f, 0f, 0f), normal, 0, 0.5f) == null,
+            "Low-speed paper settles")
+        record("separating-contact-does-not-reflect-again",
+            BounceMotion.reflect(Vector3(-3f, 0f, 0f), normal, 1, 0.5f) == null,
+            "A separating repeat contact cannot reverse the aircraft into the wall")
+        GameState.challengeIndex = FlightGoals.count
+        val landing = GameState.recordFlight(0.5f, 3, true, 0)
+        val one = GameState.recordFlight(0.5f, 3, true, 1)
+        record("one-bounce-landing-adds-four-coins", one == landing + 4 && GameState.lastTrickBonus == 4,
+            "landing=$landing one=$one")
+        val two = GameState.recordFlight(0.5f, 3, true, 2)
+        record("two-bounce-landing-adds-eight-coins", two == landing + 8 && GameState.lastTrickBonus == 8,
+            "landing=$landing two=$two")
+        GameState.recordFlight(0.5f, 3, false, 2)
+        record("bounce-without-target-has-no-trick-reward", GameState.lastTrickBonus == 0 &&
+            GameState.lastBounceCount == 2, "Bounce feedback is separate from landing coins")
+
+        GameplayManager.spawnPlane(forceRespawn = true)
+        val plane = checkNotNull(GameplayManager.getCurrentPlane())
+        val tx = checkNotNull(plane.components[TransformComponent::class.java])
+        val comp = checkNotNull(plane.components[PaperPlaneComponent::class.java])
+        val root = GameplayManager.planeRoot
+        val shape = ShapeResource.createBox(PaperPlaneFactory.collisionSize(comp.planeType))
+        val fixture = try {
+            listOf(0.35f, 0.55f, 0.75f).flatMap { elevation ->
+                (0 until 16).mapNotNull { i ->
+                    val angle = i * Math.PI.toFloat() / 8f
+                    val dir = Vector3(cos(angle), 0f, sin(angle))
+                    val start = tx.position + Vector3(0f, elevation, 0f)
+                    if (!MeshScanManager.contains(start, root)) return@mapNotNull null
+                    val hit = root.scene!!.convexCast(shape, start, tx.quaternion, dir, 1.6f,
+                        CollisionCastHitMode.NEAREST, CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), root)
+                        .results.firstOrNull() ?: return@mapNotNull null
+                    if (!MeshScanManager.isRoomMesh(hit.entity) || hit.distance !in 0.35f..1.5f ||
+                        abs(hit.normal.y) >= 0.65f || Vector3.dot(dir, hit.normal) > -0.2f) return@mapNotNull null
+                    Triple(start, dir, hit)
+                }
+            }.minByOrNull { it.third.distance }
+        } finally { shape.close() }
+        if (fixture == null) {
+            for (name in listOf("real-ecs-wall-reflects", "real-bounce-continues-without-settlement",
+                "real-bounce-has-spatial-effect", "bounce-flight-settles-once"))
+                record(name, false, "No measured wall/furniture edge with a clear covered approach")
+            return
+        }
+        tx.position = fixture.first
+        comp.isBeingHeld = false
+        comp.velocity = fixture.second * 4.5f
+        GameState.lastLaunchSpeed = 4.5f
+        val before = GameState.coins
+        GameplayManager.onPlaneReleased(plane)
+        withTimeoutOrNull(1800) { while (comp.bounceCount == 0 && !comp.hasHitMesh) delay(5) }
+        record("real-ecs-wall-reflects", comp.bounceCount > 0,
+            "mesh=${fixture.third.entity.getName()} normal=${comp.lastBounceNormal} count=${comp.bounceCount}")
+        record("real-bounce-continues-without-settlement", !comp.hasHitMesh && !comp.isBeingHeld &&
+            GameState.coins == before, "velocity=${comp.velocity} coins=$before->${GameState.coins}")
+        record("real-bounce-has-spatial-effect", GameplayManager.activeEffectCount() > 0 &&
+            GameplayManager.lastHitAudioValid && GameplayManager.audioIsPlaying(),
+            "effects=${GameplayManager.activeEffectCount()} hitAudio=${GameplayManager.lastHitAudioValid}")
+        withTimeoutOrNull(9000) { while (!comp.hasHitMesh) delay(10) }
+        val settled = GameState.coins
+        GameplayManager.onMeshHit(plane, tx.position)
+        record("bounce-flight-settles-once", comp.hasHitMesh && comp.bounceCount in 1..2 &&
+            GameState.coins == settled && settled > before, "end=${comp.endReason} bounces=${comp.bounceCount}")
+    }
+}

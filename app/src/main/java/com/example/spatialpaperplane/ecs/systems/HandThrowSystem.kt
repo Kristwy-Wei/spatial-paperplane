@@ -33,6 +33,8 @@ class HandThrowSystem : System() {
     private var lastDiagnosticNs = 0L
     private var lastDiagnosticReason = ""
     private var fingersOpening = false
+    private var gripInPalm = Vector3.ZERO
+    private var previousGripPoint: Sample? = null
 
     data class HandDiagnostic(val frameAgeMs: Long, val right: Boolean?, val pinch: Float?,
         val distance: Float?, val handPosition: Vector3?, val planePosition: Vector3?,
@@ -85,6 +87,7 @@ class HandThrowSystem : System() {
             grabbingRight = null
             history.clear()
             fingersOpening = false
+            previousGripPoint = null
         }
         val comp = plane.components[PaperPlaneComponent::class.java] ?: return
         if (!comp.isBeingHeld || comp.hasHitMesh) return
@@ -144,6 +147,10 @@ class HandThrowSystem : System() {
             grabbingRight = right
             history.clear()
             fingersOpening = false
+            gripInPalm = palm.rotation.conjugate().rotateVector(
+                (hand.joint(HandJoint.Index.THUMB_TIP).position +
+                    hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f - palm.position)
+            previousGripPoint = null
             heldYaw = yaw(tx.quaternion, 0f)
             gripYawOffset = heldYaw - yaw(rotation, heldYaw)
             val offset = tx.quaternion.conjugate().rotateVector(tx.position - pinchPosition)
@@ -164,22 +171,59 @@ class HandThrowSystem : System() {
             }
             return
         }
-        // Once fingers start to open, keep the last closed-hand samples and held pose.
-        // Opening the fingertips is not another movement of the grasped paper.
-        if (pinch <= 0.6f) fingersOpening = true
-        else if (fingersOpening) {
-            fingersOpening = false
+        // Carry the grabbed point with the palm while the fingertips open. Their changing
+        // shape must neither stop the hand's final acceleration nor pull the paper sideways.
+        fingersOpening = pinch <= 0.6f
+        val gripPoint = root.convertPositionFrom(palm.position + palm.rotation.rotateVector(gripInPalm), null)
+        val frameTime = handFrame.timeNs
+        val previous = previousGripPoint
+        val interval = previous?.let { (frameTime - it.time) / 1_000_000_000f }
+        val coherent = previous == null || (interval != null && interval >= 0f &&
+            (gripPoint - previous.position).length() <= 0.04f + 14f * interval)
+        if (!coherent) {
+            GameplayManager.lastThrowRejection = if (MeshScanManager.contains(gripPoint, root))
+                "incoherent hand tracking" else "hand outside loaded mesh coverage"
+            GameplayManager.lastThrowRejectedPosition = gripPoint
+            grabbingRight = null
+            previousGripPoint = null
             history.clear()
+            GameplayManager.spawnPlane(forceRespawn = true)
+            GameState.status = "手部追踪跳变，飞机已放回。请重新捏住"
+            return
+        }
+        if (interval != null && interval > 0.15f) history.clear()
+        if (coherent && history.lastOrNull()?.time != frameTime) {
+            history.addLast(Sample(gripPoint, frameTime))
+            previousGripPoint = Sample(gripPoint, frameTime)
+            while (history.size > 2 && frameTime - history.first().time >
+                (GameConfig.VELOCITY_SAMPLE_WINDOW * 1_000_000_000L).toLong()) history.removeFirst()
+        }
+        if (coherent) {
+            heldYaw = yaw(rotation, heldYaw - gripYawOffset) + gripYawOffset
+            val target = Quat(Vector3.UP, heldYaw)
+            tx.quaternion = Quat.slerp(tx.quaternion, target,
+                (1f - exp(-12f * context.deltaTime)).coerceIn(0f, 1f))
+            val carriedPoint = if (fingersOpening) gripPoint else pinchPosition
+            val targetPosition = carriedPoint + tx.quaternion.rotateVector(gripOffset)
+            val movement = targetPosition - tx.position
+            val follow = if (movement.length() >= 0.02f) 1f else
+                (1f - exp(-40f * context.deltaTime)).coerceIn(0f, 1f)
+            tx.position += movement * follow
         }
         if (pinch <= GameConfig.PINCH_RELEASE_THRESHOLD) {
-            if (!GameplayManager.canThrow()) {
-                GameplayManager.lastThrowRejection = GameplayManager.describeThrowBlock()
-                GameplayManager.lastThrowRejectedPosition = pinchPosition
+            if (!coherent || !GameplayManager.canThrow() || !MeshScanManager.contains(gripPoint, root)) {
+                GameplayManager.lastThrowRejection = when {
+                    !coherent -> "incoherent hand tracking"
+                    !MeshScanManager.contains(gripPoint, root) -> "hand outside loaded mesh coverage"
+                    else -> GameplayManager.describeThrowBlock()
+                }
+                GameplayManager.lastThrowRejectedPosition = gripPoint
                 Log.w(GameConfig.LOG_TAG, "Release rejected: ${GameplayManager.lastThrowRejection} at $pinchPosition")
                 grabbingRight = null
                 history.clear()
                 GameplayManager.spawnPlane(forceRespawn = true)
-                GameState.status = "请回到已扫描房间内再松手投掷"
+                GameState.status = if (!coherent) "手部追踪跳变，飞机已放回。请重新捏住" else
+                    "请回到已扫描房间内再松手投掷"
                 return
             }
             val latestSample = history.lastOrNull()?.time
@@ -203,21 +247,6 @@ class HandThrowSystem : System() {
             history.clear()
             GameplayManager.onPlaneReleased(plane)
             Log.d(GameConfig.LOG_TAG, "Release detected: launch=${comp.velocity} position=${tx.position}")
-        } else if (!fingersOpening) {
-            val frameTime = handFrame.timeNs
-            if (history.lastOrNull()?.time != frameTime) {
-                history.addLast(Sample(pinchPosition, frameTime))
-                while (history.size > 2 && frameTime - history.first().time > (GameConfig.VELOCITY_SAMPLE_WINDOW * 1_000_000_000L).toLong()) history.removeFirst()
-            }
-            // Preserve the grabbed point and keep paper level instead of copying raw palm roll/pitch.
-            heldYaw = yaw(rotation, heldYaw - gripYawOffset) + gripYawOffset
-            val target = Quat(Vector3.UP, heldYaw)
-            tx.quaternion = Quat.slerp(tx.quaternion, target, (1f - exp(-12f * context.deltaTime)).coerceIn(0f, 1f))
-            val targetPosition = pinchPosition + tx.quaternion.rotateVector(gripOffset)
-            val movement = targetPosition - tx.position
-            val follow = if (movement.length() >= 0.02f) 1f else
-                (1f-exp(-40f * context.deltaTime)).coerceIn(0f,1f)
-            tx.position += movement * follow
         }
     }
 }

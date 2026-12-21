@@ -1,27 +1,9 @@
-# 当前验证摘要
+# Candidate verification
 
-本次交付为 Kotlin + PICO Spatial SDK BOM 6.2.8 的 internalScan Demo。工程回归使用合成手部关节，运动、房间 Mesh、碰撞和音频运行在真实 PICO 硬件上的 SDK ECS 中。
+Current ricochet candidate adds palm-relative release, measured flat-surface landing targets, up to two real wall/furniture-edge reflections, bounded dissipative variation and target bonuses. Debug/Release builds pass. Independent clean builds match 395 Debug and 391 Release runtime entries. Release DEX contains no SelfTestReceiver, SoakSession or BounceSelfChecks. Source accessibility audit has 2 owners and zero errors or warnings.
 
-| 检查 | 结果 | 范围 |
-| --- | --- | --- |
-| 最终 Debug 短回归 | 115/115，complete=true，error=null | 三步提示、首次有效投掷、七级挑战、左右手、三款机型、真实 Mesh、释放速度和存档恢复 |
-| 独立玩法候选长稳 | 1801 秒、753 次，完整通过 | 六种机型/手组合；本轮结束类型全部为 MESH_HIT |
-| 最终 Release | 启动、原生商店打开/返回、重启与存档显示通过 | 已安装文件哈希匹配；不包含 Debug 自测 Receiver 或 SoakSession |
-| 独立干净构建 | Debug 386 项、Release 381 项运行内容一致 | 完整 APK ZIP 哈希不同 |
-| 工程审计 | 静态与非空 Release HUD 审计零错误 | 不作为真人舒适度结论 |
+**Hardware validation is pending.** The selected real headset is disconnected. No current 144-check regression or Release runtime pass is claimed. The user deferred this iteration's 30-minute soak; prior 115-check and 1801-second results do not cover this candidate. Human gesture comfort, bounce appearance, spatial hearing, physical room alignment and continuous human recording still require the same final build.
 
-最终短回归 runId 为 1797827506580；长稳 runId 为 1797825590479。长稳候选与交付只差“碰到家具”改成“碰到房间物体”的提示文字，本地证据门禁逐字核对了该差异。边界结束在短回归中另有覆盖，不声称本轮 753 次长稳覆盖了所有边界轨迹。玩家真实操作新增进度保留，合成回归结束后恢复各轮入口存档。
+The static gate binds both APK hashes to 46 portable compilation inputs and clean-build evidence. Run `quality/selftest/validate_room_challenges.py --candidate ricochet --static-only --debug <Debug.apk> --release <Release.apk>` for that limited gate. A full gate requires current hardware receipts; no fabricated results are supplied. Aggregate source/build metadata: [candidate summary](landing-challenge/candidate-summary.json).
 
-| 安装包 | SHA256 |
-| --- | --- |
-| 最终 Debug | `868eac34a730e12438fca968c7b6c8f1773b31d01956dc54a6ebe44e572ccecf` |
-| 最终 Release | `3d99172412f004921f1c9475a8c63246d747f733f44a580de0c66e0e340e8e67` |
-| 30 分钟长稳 Debug | `83b47cf6adb2acbdaf09531940776e1fcb6de4e1e8fabc91ec826e452800d58c` |
-
-[可移植验证摘要](verification.json) 记录构建输入的摘要与验收范围。完整设备日志、房间数据、照片与存档保留在本地，不上传到公开仓库。
-
-首次冷启动回归和固定方向长稳分别暴露碰撞查询未就绪、释放起点跨过真实覆盖缺口。后续增加碰撞就绪条件，工程自测选择实际覆盖的释放起点；游戏覆盖与物理判定没有放宽。上表来自随后独立完成的运行。
-
-真人投掷舒适度、空间听感、物理走动对齐、系统 Scene Capture 房间存档绑定及完整 Release 真人长稳仍待验收。当前读取 MeshTrackingManager 的网格；用户确认标定完成不证明系统存档已读取。两次工程录屏得到空文件，没有有效实玩视频。正式 VibeLab 送审与大赛提交未完成，不声明获奖或发布准入已经满足。
-
-[三分钟路演排练](../competition/pitch/rehearsal.html) · [集中真人验收卡](../competition/pitch/HARDWARE_REHEARSAL.md)
+The user confirmed late-submission permission through the evening of 2026-12-21. Formal VibeLab and competition submission have not been performed. System saved-room archive binding remains an interface gap; gameplay uses explicit room-calibration confirmation and current real Mesh data.

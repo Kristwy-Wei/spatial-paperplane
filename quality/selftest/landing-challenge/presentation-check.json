@@ -1,0 +1,16 @@
+{
+  "hud-preview.html": {
+    "scriptsSyntaxValid": true
+  },
+  "rehearsal.html": {
+    "scriptsSyntaxValid": true
+  },
+  "hudRegions": {
+    "count": 10,
+    "unique": true
+  },
+  "story": {
+    "seconds": 180,
+    "continuous": true
+  }
+}

@@ -44,11 +44,19 @@ class FlightSystem : System() {
             val delta = (previousVelocity + comp.velocity) * (0.5f * dt)
             val length = delta.length()
             if (length > 0.00001f) {
+                val clearingBounce = comp.bounceCount > 0 && comp.flightTime - comp.lastBounceTime < 0.12f &&
+                    Vector3.dot(comp.velocity, comp.lastBounceNormal) > 0f &&
+                    (tx.position - comp.lastBouncePosition).length() < 0.35f
                 val hit = scene.convexCast(
                     sweepShapes.getValue(comp.planeType), tx.position, tx.quaternion, delta / length, length,
-                    CollisionCastHitMode.NEAREST,
+                    if (clearingBounce) CollisionCastHitMode.ALL else CollisionCastHitMode.NEAREST,
                     CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), root,
-                ).results.firstOrNull()
+                ).results.firstOrNull {
+                    // Skip only the separating initial contact. ALL still tests the rest
+                    // of this swept path against every other real obstacle.
+                    !(clearingBounce && it.distance <= 0.015f &&
+                        Vector3.dot(it.normal, comp.lastBounceNormal) > 0.8f)
+                }
                 if (hit != null && MeshScanManager.isRoomMesh(hit.entity)) {
                     val travel = (hit.distance - 0.005f).coerceIn(0f, length)
                     val contactPosition = tx.position + delta / length * travel
@@ -59,6 +67,7 @@ class FlightSystem : System() {
                     tx.position = contactPosition
                     GameState.currentDistance += sqrt(delta.x * delta.x + delta.z * delta.z) * (travel / length)
                     Log.d(GameConfig.LOG_TAG, "Swept mesh hit: ${hit.entity.getName()} distance=${hit.distance}")
+                    if (GameplayManager.tryBounce(plane, hit.position, hit.normal)) return@repeat
                     GameplayManager.onMeshHit(plane, hit.position)
                     return
                 }

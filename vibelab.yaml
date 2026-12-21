@@ -1,0 +1,33 @@
+app:
+  name: "纸飞机 · 空间飞行"
+  slogan: "用熟悉的动作，在自己的真实房间里玩"
+  description: |
+    【PICO Space Program 参赛作品】
+    把纸飞机带回现实：完成 PICO 系统房间标定后，用拇指与食指捏住飞机、挥手并松开，让飞机在已扫描的真实房间里飞行。家具与墙面成为障碍物；飞行距离和金币形成换机、升级、再次投掷的游戏循环。单次距离挑战从 0.5 米递进到 5 米，每次达成只推进一级并奖励额外金币。
+    作品包含经典纸飞机、滑翔机、喷气式三款机型，投掷力度和滑翔距离两项升级，以及玩法引导、飞行 HUD 和独立原生商店窗口。飞机使用空间音效，本机保存机型、金币与升级进度，不接入游戏账号。
+    墙面与家具边缘最多反弹两次，每次损失速度，带有小幅随机变化和碰撞动效；平整表面落地结算。金色圆环放在真实测得的平整表面上，命中加 8 金币；反弹后命中，每次反弹额外加 4 金币。
+    技术栈：Kotlin + PICO Spatial SDK BOM 6.2.8。当前候选完成 Debug/Release 构建与源码审计，实机短回归和真人自然投掷、反弹观感、空间听感与物理走动对齐仍待验收。用户已确认今晚补交许可；正式提交以最终验收与主办方安排为准。
+  tags: ["休闲益智"]
+  category: "game"
+  # Derived from the existing launcher artwork; 1024x1024 JPEG.
+  icon: "assets/icon.jpg"
+  landscape: "assets/landscape.jpg"
+  detail_images:
+    - "assets/detail-1.jpg"
+    - "assets/detail-2.jpg"
+    - "assets/detail-3.jpg"
+    - "assets/detail-4.jpg"
+  # Optional video selection is pending; no video has been prepared or approved.
+  videos: []
+version:
+  name: "1.0"
+  notes: "掌心抓取与自然投掷、两次真实家具反弹、金色落点与额外奖励、七级距离挑战、真实房间 Mesh 飞行、纯手部追踪、三款飞机、两项升级、原生商店与本机存档。"
+build:
+  # Public source repository; runtime qualification and agreements remain separate.
+  repo_url: "https://github.com/Kristwy-Wei/spatial-paperplane"
+  repo_visibility: "public"
+  tech_stack: "android_spatial"
+  ai_tool: "Trae CLI"
+  ai_model: "GPT-6"
+  features: ["hand_tracking", "mixed_reality"]
+  teammates: []

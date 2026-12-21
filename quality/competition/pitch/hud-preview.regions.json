@@ -1,125 +1,76 @@
 {
-  "revision": "room-challenges-20261221",
+  "revision": "ricochet-candidate-20261221",
   "preview": "hud-preview.html",
   "regions": [
     {
       "id": "approach",
       "label": "靠近飞机",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true,
-      "renderedBounds": {
-        "id": "approach",
-        "x": 32,
-        "y": 167.53125,
-        "width": 310,
-        "height": 202.875
-      }
+      "stateSource": "GameState and GameplayManager",
+      "covered": true
     },
     {
       "id": "pinch",
       "label": "轻捏抓取",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true,
-      "renderedBounds": {
-        "id": "pinch",
-        "x": 366,
-        "y": 167.53125,
-        "width": 310,
-        "height": 202.875
-      }
+      "stateSource": "GameState and GameplayManager",
+      "covered": true
     },
     {
       "id": "held",
       "label": "前甩松手",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true,
-      "renderedBounds": {
-        "id": "held",
-        "x": 700,
-        "y": 167.53125,
-        "width": 310,
-        "height": 202.875
-      }
+      "stateSource": "GameState and GameplayManager",
+      "covered": true
     },
     {
       "id": "flight",
       "label": "自然滑翔",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true,
-      "renderedBounds": {
-        "id": "flight",
-        "x": 32,
-        "y": 394.40625,
-        "width": 310,
-        "height": 202.875
-      }
+      "stateSource": "GameState and GameplayManager",
+      "covered": true
+    },
+    {
+      "id": "bounce1",
+      "label": "一次反弹",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState and GameplayManager",
+      "covered": true
+    },
+    {
+      "id": "bounce2",
+      "label": "二连反弹",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState and GameplayManager",
+      "covered": true
+    },
+    {
+      "id": "landing",
+      "label": "反弹落点",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState and GameplayManager",
+      "covered": true
     },
     {
       "id": "success",
-      "label": "挑战达成",
+      "label": "再次投掷",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true,
-      "renderedBounds": {
-        "id": "success",
-        "x": 366,
-        "y": 394.40625,
-        "width": 310,
-        "height": 202.875
-      }
-    },
-    {
-      "id": "all",
-      "label": "刷新纪录",
-      "nativeOwner": "MainStage.kt/HudPanel",
-      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true,
-      "renderedBounds": {
-        "id": "all",
-        "x": 700,
-        "y": 394.40625,
-        "width": 310,
-        "height": 202.875
-      }
+      "stateSource": "GameState and GameplayManager",
+      "covered": true
     },
     {
       "id": "help",
-      "label": "帮助中的挑战说明",
+      "label": "按需帮助",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "covered": true,
-      "renderedBounds": {
-        "id": "help",
-        "x": 32,
-        "y": 621.28125,
-        "width": 310,
-        "height": 451.875
-      }
+      "covered": true
     },
     {
       "id": "more",
-      "label": "更多中的挑战进度",
+      "label": "更多",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "covered": true,
-      "renderedBounds": {
-        "id": "more",
-        "x": 366,
-        "y": 621.28125,
-        "width": 310,
-        "height": 451.875
-      }
+      "covered": true
     }
   ],
-  "unchangedSurfaces": [
-    "Native upgrade shop"
-  ],
-  "verificationLimit": "Web text/layout review only; actual SpatialUI rendering requires current device capture",
-  "renderedViewport": [
-    1100,
-    1800
-  ],
-  "automaticRegionCount": 8
+  "automaticRegionCount": 10,
+  "verificationLimit": "Web states only. Runtime region script computes bounds; current hardware appearance is pending."
 }

@@ -44,9 +44,9 @@ object HandState {
     @Volatile var testInput: Boolean = false
 
     /** Distance between index tip and thumb tip → fully pinched (m). */
-    private const val PINCH_CLOSED_M = 0.005f
+    private const val PINCH_CLOSED_M = 0.012f
     /** Distance → fully open (m). */
-    private const val PINCH_OPEN_M = 0.030f
+    private const val PINCH_OPEN_M = 0.048f
 
     /**
      * Compute pinch strength [0..1] by measuring index-tip to thumb-tip distance.

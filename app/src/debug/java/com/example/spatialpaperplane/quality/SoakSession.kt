@@ -60,6 +60,8 @@ internal object SoakSession {
         val savedChallenge = GameState.challengeIndex
         val savedChallengeCompleted = GameState.lastChallengeCompleted
         val savedChallengeTarget = GameState.lastChallengeTarget
+        val savedLandingHits = GameState.landingHits
+        val savedLandingHit = GameState.lastLandingHit
         val savedRecord = GameState.lastFlightWasRecord
         val savedUnlockMessage = GameState.lastUnlockMessage
         val runId = System.currentTimeMillis()
@@ -221,6 +223,8 @@ internal object SoakSession {
                 GameState.challengeIndex = savedChallenge
                 GameState.lastChallengeCompleted = savedChallengeCompleted
                 GameState.lastChallengeTarget = savedChallengeTarget
+                GameState.landingHits = savedLandingHits
+                GameState.lastLandingHit = savedLandingHit
                 GameState.lastFlightWasRecord = savedRecord; GameState.lastUnlockMessage = savedUnlockMessage
                 GameState.currentPlane = savedType; GameState.showHelp = false
                 GameState.lastResult = savedResult

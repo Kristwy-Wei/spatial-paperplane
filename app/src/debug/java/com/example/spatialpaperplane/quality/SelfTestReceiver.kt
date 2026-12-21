@@ -625,7 +625,8 @@ class SelfTestReceiver : BroadcastReceiver() {
                     moved = maxOf(moved, (tx.position - launchPos).length())
                     record("${type.name}-$right-motion", moved > 0.05f, "movement=$moved meters")
                     record("${type.name}-$right-real-mesh-hit", comp.endReason == FlightEnd.MESH_HIT &&
-                        GameState.coins == before + 3 + GameState.currentDistance.toInt(),
+                        GameState.coins == before + 3 + GameState.currentDistance.toInt() +
+                            (if (GameState.lastLandingHit) 8 else 0) + GameState.lastTrickBonus,
                         "${GameState.lastResult}; coins=$before->${GameState.coins}; time=${comp.flightTime}")
                     withTimeout(2000) { while (GameplayManager.getCurrentPlane() === plane) delay(20) }
                     record("${type.name}-$right-respawn", GameplayManager.getCurrentPlane() !== plane,

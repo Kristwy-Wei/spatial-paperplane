@@ -54,6 +54,16 @@ adb -s PB3310PGL7130014B shell run-as com.example.spatialpaperplane cat files/se
 
 须检查 `complete=true`、本次 `runId/pid` 与每项 `passed`，不能复用旧报告。历史固定几何候选曾通过 67/67；该结果没有覆盖后来发现的入口问题。当前候选包含 144 项短回归，尚待指定真机恢复后运行。历史 115 项结果只属于上一版。检查包括两只手、三款飞机、真实 Mesh 撞击／重生、飞行路程／边界结算、空间音效、升级、跟踪丢失、扫描范围外释放取消、头部位置／朝向变化时保持世界坐标，以及另一只手不得释放抓取。新增覆盖凹形缺口、网格变换重复性、运行时 ID 匹配、贴着家具松手、暂停特效清理、音频重新加载和房间数据重启。自测不替代真人手势自然度、佩戴舒适度和物理走动后的房间对齐验收。当前候选包为 `artifacts/competition-demo/paperplane-ricochet-candidate-release-1.0.apk`，尚未完成本候选的实机验收。
 
+当前反弹候选的静态校验（APK、源码、干净构建和源码审计；不代表实机通过）：
+
+```bash
+python3 quality/selftest/validate_room_challenges.py --candidate ricochet --static-only \
+  --debug artifacts/competition-demo/paperplane-ricochet-candidate-debug-1.0.apk \
+  --release artifacts/competition-demo/paperplane-ricochet-candidate-release-1.0.apk
+```
+
+去掉 `--static-only` 后，校验必须有本候选 144 项真机结果和当前 Release 验收。
+
 上一版的证据校验只核对上一版 APK、源码、115 项回归及长稳；下面的历史命令不用于当前反弹候选：
 
 ```bash

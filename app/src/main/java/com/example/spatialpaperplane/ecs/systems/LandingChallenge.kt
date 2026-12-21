@@ -39,6 +39,8 @@ object LandingChallenge {
     private var clearanceShape: ShapeResource? = null
     private var lastAttempt = 0L
     private var nextBearing = 0
+    private val bearings = listOf(0f, -0.45f, 0.45f, -0.8f, 0.8f, -1.2f, 1.2f, -1.6f, 1.6f,
+        -2f, 2f, -2.4f, 2.4f, -2.8f, 2.8f, Math.PI.toFloat())
     private var settled = false
     var searchSummary = "Not searched"
         private set
@@ -62,39 +64,37 @@ object LandingChallenge {
         val origin = tx.position
         val forward = tx.quaternion.rotateVector(Vector3(0f, 0f, -1f))
         val side = Vector3(-forward.z, 0f, forward.x)
-        val bearings = listOf(0f, -0.45f, 0.45f, -0.8f, 0.8f, -1.2f, 1.2f, -1.6f, 1.6f)
         var surfaces = 0
         var flatPatches = 0
+        val rejected = mutableMapOf<String, Int>()
+        fun reject(reason: String) { rejected[reason] = (rejected[reason] ?: 0) + 1 }
         val mask = CollisionGroup(GameConfig.GROUP_SPATIAL_MESH)
         fun surface(point: Vector3): Pair<Vector3, Long>? {
-            val hit = scene.rayCast(point, Vector3(0f, -1f, 0f), 3f,
-                CollisionCastHitMode.NEAREST, mask, owner).results.firstOrNull() ?: return null
-            if (!MeshScanManager.isRoomMesh(hit.entity)) return null
-            if (!hit.position.x.isFinite() || !hit.position.y.isFinite() || !hit.position.z.isFinite() ||
-                hit.distance < 0.01f || abs(hit.position.x - point.x) > 0.02f ||
-                abs(hit.position.z - point.z) > 0.02f) return null
-            return hit.position to hit.entity.id
+            return MeshScanManager.surfaceBelow(point,owner) ?: run { reject("missingTriangle"); null }
         }
         for (step in bearings.indices) {
             val bearing = bearings[(step + nextBearing) % bearings.size]
             val direction = forward * cos(bearing) + side * sin(bearing)
-            for (distance in listOf(0.55f, 0.9f, 1.4f, 2f)) {
+            for (distance in listOf(0.55f, 0.9f, 1.4f, 2f, 2.6f, 3.2f, 4f, 4.8f)) {
                 val candidate = surface(origin + direction * distance + Vector3(0f, 0.05f, 0f)) ?: continue
                 surfaces++
                 val center = candidate.first
-                if (origin.y - center.y !in 0.04f..2.5f) continue
+                if (origin.y - center.y !in 0.04f..2.5f) { reject("height"); continue }
                 val support = mutableSetOf(candidate.second)
                 val samples = ArrayList<Vector3>()
                 val patch = listOf(-0.36f, 0f, 0.36f).all { x ->
                     listOf(-0.36f, 0f, 0.36f).all { z ->
-                        val point = center + Vector3(x, 0.2f, z)
+                        val point = center + Vector3(x, 1.2f, z)
                         val sampled = surface(point)
                         if (sampled != null) { support.add(sampled.second); samples.add(sampled.first) }
+                        else reject("sampleMissing")
+                        if (sampled != null && !MeshScanManager.contains(sampled.first + Vector3(0f, 0.08f, 0f), owner))
+                            reject("sampleUncovered")
                         sampled != null &&
                             MeshScanManager.contains(sampled.first + Vector3(0f, 0.08f, 0f), owner)
                     }
                 }
-                if (!patch) continue
+                if (!patch) { reject("patch"); continue }
                 // Fit the actual sampled surface instead of assuming that room tracking's
                 // horizontal axes exactly match a level floor. Reject curvature and steepness.
                 val meanY = samples.map { it.y }.average().toFloat()
@@ -102,10 +102,10 @@ object LandingChallenge {
                     samples.sumOf { ((it.x - center.x) * (it.x - center.x)).toDouble() }.toFloat()
                 val slopeZ = samples.sumOf { ((it.z - center.z) * (it.y - meanY)).toDouble() }.toFloat() /
                     samples.sumOf { ((it.z - center.z) * (it.z - center.z)).toDouble() }.toFloat()
-                if (!slopeX.isFinite() || !slopeZ.isFinite() || !meanY.isFinite()) continue
+                if (!slopeX.isFinite() || !slopeZ.isFinite() || !meanY.isFinite()) { reject("fit"); continue }
                 if (sqrt(slopeX * slopeX + slopeZ * slopeZ) > 0.16f || samples.any {
                         abs(it.y - meanY - slopeX * (it.x - center.x) - slopeZ * (it.z - center.z)) > 0.025f
-                    }) continue
+                    }) { reject("slopeOrResidual"); continue }
                 val measuredCenter = Vector3(center.x, meanY, center.z)
                 val axis = Vector3(-slopeZ, 0f, slopeX)
                 val orientation = if (axis.length() < 0.001f) Quat.identity() else
@@ -115,7 +115,7 @@ object LandingChallenge {
                 val normal = orientation.rotateVector(Vector3.UP)
                 if (scene.convexCast(clearance, measuredCenter + normal * 1.2f, orientation,
                         normal * -1f, 1.13f, CollisionCastHitMode.NEAREST, mask, owner)
-                        .results.isNotEmpty()) continue
+                        .results.isNotEmpty()) { reject("clearance"); continue }
                 flatPatches++
                 // The player's release height can change while holding the paper. A low idle
                 // pose beside a desk does not establish the later flight path; real colliders
@@ -134,7 +134,7 @@ object LandingChallenge {
             }
         }
         GameState.landingTargetText = ""
-        searchSummary = "surfaces=$surfaces flatPatches=$flatPatches; no measured flat target"
+        searchSummary = "surfaces=$surfaces flatPatches=$flatPatches rejected=$rejected; no measured flat target"
         updateDescription("当前已加载网格没有可用的平整落点")
         return false
     }
@@ -158,7 +158,7 @@ object LandingChallenge {
     }
 
     fun nextTarget() {
-        nextBearing = (nextBearing + 1) % 9
+        nextBearing = (nextBearing + 1) % bearings.size
         clearTarget()
         lastAttempt = 0L
     }

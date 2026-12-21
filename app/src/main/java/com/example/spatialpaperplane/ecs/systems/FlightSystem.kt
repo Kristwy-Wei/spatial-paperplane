@@ -40,7 +40,7 @@ class FlightSystem : System() {
             if (comp.hasHitMesh) return
             comp.flightTime += dt
             val previousVelocity = comp.velocity
-            comp.velocity = GlideMotion.velocity(previousVelocity, comp.planeType, GameState.glideBonus(), dt)
+            comp.velocity = GlideMotion.velocity(previousVelocity, comp.planeType, GameState.glideBonus(), dt, comp.glideForward)
             val delta = (previousVelocity + comp.velocity) * (0.5f * dt)
             val length = delta.length()
             if (length > 0.00001f) {

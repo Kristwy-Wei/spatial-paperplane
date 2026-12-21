@@ -1,5 +1,7 @@
 package com.example.spatialpaperplane.ui
 
+import com.example.spatialpaperplane.ecs.entities.GeneratedPlaneModels
+
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,6 +9,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +84,8 @@ fun MainStage() {
             registerSystem<HandThrowSystem>()
             registerSystem<FlightSystem>()
             registerSystem<LandingChallengeSystem>()
+            registerSystem<CollisionFlashSystem>()
+            registerSystem<FlightFeedbackSystem>()
             try {
                 val result = handProvider.start()
                 Log.d(GameConfig.LOG_TAG, "Hand provider: $result")
@@ -125,6 +132,8 @@ fun MainStage() {
                 unregisterSystem<HandThrowSystem>()
                 unregisterSystem<FlightSystem>()
                 unregisterSystem<LandingChallengeSystem>()
+                unregisterSystem<CollisionFlashSystem>()
+                unregisterSystem<FlightFeedbackSystem>()
                 MeshScanManager.stop()
                 GameplayManager.resetForPause()
             }
@@ -135,7 +144,7 @@ fun MainStage() {
             if (event == Lifecycle.Event.ON_PAUSE) GameState.roomPaused()
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+        onDispose { lifecycle.removeObserver(observer); GeneratedPlaneModels.release() }
     }
     SpatialView(
         modifier = Modifier.fillMaxSize(),
@@ -143,6 +152,7 @@ fun MainStage() {
             content.addEntity(worldRoot)
             worldRoot.addChild(camera)
             worldRoot.addChild(MeshScanManager.root)
+            GeneratedPlaneModels.prepare()
             GameplayManager.initialize(worldRoot, camera)
             LandingChallenge.root.components.set(AccessibilityComponent(label = "真实房间落点", value = "尚未准备真实落点")
                 .apply { isAccessibilityElement = true })
@@ -177,6 +187,13 @@ private fun HudPanel() {
     val navigator = LocalSpatialNavigator.current
     val scope = rememberCoroutineScope()
     var more by remember { mutableStateOf(false) }
+    val reward = remember { Animatable(1f) }
+    LaunchedEffect(GameState.rewardRevision) {
+        if (GameState.rewardRevision > 0 && GameState.lastRewardCoins > 0) {
+            reward.snapTo(0f)
+            reward.animateTo(1f, tween(1500))
+        }
+    }
     LaunchedEffect(GameState.planeGrabbed) {
         if (GameState.planeGrabbed) more = false
     }
@@ -196,7 +213,7 @@ private fun HudPanel() {
                 Text("靠近飞机，捏合拇指和食指。抓住后在身前空处前甩松手，不用举过头；让手保持在视野内。轻甩近、用力甩远，松手后自然滑翔。",
                     fontSize = 15.sp, color = Color.White)
                 Text("飞行结束会结算金币并重生，没有生命次数限制。", fontSize = 14.sp, color = Color.White)
-                Text("单次挑战从 0.5 米开始，达成有额外金币；累计路程解锁新飞机。", fontSize = 14.sp, color = Color.White)
+                Text("累计获得40金币自动进化滑翔机，120金币进化喷气式；之后继续自动提升能力，升级不扣金币。", fontSize = 14.sp, color = Color.White)
                 Text("看到金色圆环时，投掷让飞机落入圆环。圆环在真实平整表面上，命中加 8 金币；拿过去轻放不算。", fontSize = 14.sp, color = Color.White)
                 Text("墙面、家具边缘最多反弹两次；落地或落到桌面会结束。反弹后命中圆环，每次反弹再加 4 金币。", fontSize = 14.sp, color = Color.White)
                 Button(onClick = { GameState.showHelp = false }) { Text("回到游戏") }
@@ -205,7 +222,7 @@ private fun HudPanel() {
                 Button(onClick = { more = false }) { Text("回到游戏") }
                 Button(onClick = { more = false; GameState.showHelp = true }) { Text("玩法说明") }
                 Button(onClick = { scope.launch { navigator.openWindowContainer(SHOP_WINDOW, SHOP_TAG); more = false } }) {
-                    Text("升级商店")
+                    Text("飞机切换")
                 }
                 Button(onClick = { GameplayManager.spawnPlane(forceRespawn = true); more = false },
                     enabled = GameState.meshCount > 0) { Text("重新放置飞机") }
@@ -217,18 +234,34 @@ private fun HudPanel() {
                 Text("单次挑战 ${GameState.challengeIndex}/${com.example.spatialpaperplane.data.FlightGoals.count}", fontSize = 14.sp, color = Color.White)
                 Text("真实落点命中 ${GameState.landingHits} 次", fontSize = 14.sp, color = Color.White)
                 GameState.nextPlaneToUnlock()?.let { next ->
-                    Text("再飞 ${"%.1f".format((next.unlockDistance - GameState.totalDistance).coerceAtLeast(0f))} m 解锁${next.displayName}",
+                    Text("再赚 ${(CoinGrowth.threshold(next) - GameState.lifetimeCoins).coerceAtLeast(0)} 金币进化${next.displayName}",
                         fontSize = 14.sp, color = Color.White)
                 }
-                Text(GameState.handLabel, fontSize = 14.sp, color = Color.White)
+                Text("累计获得 ${GameState.lifetimeCoins} 金币 · 自动成长", fontSize = 14.sp, color = Color.White)
             }
             else -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     val distance = if (GameState.currentDistance > 0f) GameState.currentDistance else GameState.lastFlightDistance
                     Text("路程 ${"%.2f".format(distance)} m", fontSize = 18.sp, color = Color.White)
-                    Text("金币 ${GameState.coins}", fontSize = 18.sp, color = Color(0xFFFFC107))
+                    Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                        Text("金币 ${GameState.coins}", fontSize = 18.sp, color = Color(0xFFFFC107),
+                            modifier = Modifier.graphicsLayer {
+                                val pulse = kotlin.math.sin(reward.value * Math.PI).toFloat() * 0.13f
+                                scaleX = 1f + pulse; scaleY = 1f + pulse
+                            })
+                        if (reward.value < 1f && GameState.lastRewardCoins > 0) {
+                            Text("+${GameState.lastRewardCoins} 金币", fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFFD54F), modifier = Modifier.graphicsLayer {
+                                    alpha = (1f - ((reward.value - 0.7f) / 0.3f).coerceIn(0f, 1f))
+                                    translationY = -reward.value * 10f
+                                })
+                        }
+                    }
                 }
                 Text(GameState.objectiveText(), fontSize = 14.sp, color = Color.White)
+                Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x553F3F3F))) {
+                    Box(Modifier.fillMaxWidth(CoinGrowth.progress(GameState.lifetimeCoins)).height(3.dp).background(Color(0xFFFFC107)))
+                }
                 Text(if (com.example.spatialpaperplane.BuildConfig.DEBUG && HandState.testInput)
                     "正在自动自测" else GameState.status, fontSize = 16.sp, color = Color.White)
                 Button(onClick = { more = true }, enabled = !GameState.planeGrabbed) { Text("更多") }
@@ -248,11 +281,12 @@ fun UpgradeShopWindow() {
             .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("🪙 升级商店", fontSize = 16.sp, color = Color(0xFFFFC107),
+        Text("✈ 飞机切换", fontSize = 16.sp, color = Color(0xFFFFC107),
             fontWeight = FontWeight.Bold)
         Text("当前飞机: ${GameState.currentPlane.displayName}", fontSize = 13.sp, color = Color.White)
         Text("金币：${GameState.coins}", fontSize = 16.sp, color = Color(0xFFFFC107))
-        Text("累计飞行 ${"%.1f".format(GameState.totalDistance)} m", fontSize = 13.sp, color = Color.White)
+        Text("累计获得 ${GameState.lifetimeCoins} 金币", fontSize = 13.sp, color = Color.White)
+        Text(GameState.growthText(), fontSize = 13.sp, color = Color.White)
         Button(onClick = { scope.launch { navigator.closeWindowContainer(SHOP_WINDOW, SHOP_TAG) } }) {
             Text("返回飞行")
         }
@@ -281,7 +315,7 @@ fun UpgradeShopWindow() {
                     text = when {
                         isSelected -> "✓ 使用中"
                         unlocked -> "点击切换"
-                        else -> "再飞 ${"%.1f".format((plane.unlockDistance - GameState.totalDistance).coerceAtLeast(0f))} m 解锁"
+                        else -> "再赚 ${(CoinGrowth.threshold(plane) - GameState.lifetimeCoins).coerceAtLeast(0)} 金币进化"
                     },
                     fontSize = 12.sp,
                     color = if (isSelected) Color(0xFFFFEB3B) else Color(0xFFB0BEC5)
@@ -289,35 +323,7 @@ fun UpgradeShopWindow() {
             }
         }
 
-        Spacer(Modifier.height(4.dp))
-        Text("— 能力升级 —", fontSize = 12.sp, color = Color(0xFFB0BEC5))
-        Upgrade.entries.forEach { upgrade ->
-            val level = GameState.levelOf(upgrade)
-            val cost = GameState.costAtLevel(upgrade)
-            val canBuy = level < upgrade.maxLevel && GameState.coins >= cost
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = "升级${upgrade.displayName}" }
-                    .background(Color(0xFF263238), RoundedCornerShape(6.dp))
-                    .clickable(enabled = canBuy) {
-                        GameState.tryUpgrade(upgrade)
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "⬆ ${upgrade.displayName} Lv.$level/${upgrade.maxLevel}",
-                    fontSize = 13.sp,
-                    color = Color.White
-                )
-                Text(
-                    text = if (level >= upgrade.maxLevel) "MAX" else "🪙$cost",
-                    fontSize = 12.sp,
-                    color = if (level >= upgrade.maxLevel) Color(0xFF81C784) else Color(0xFFFFC107)
-                )
-            }
-        }
+        Text("金币自动推动成长，升级不扣金币。", fontSize = 13.sp, color = Color(0xFFB0BEC5))
     }
 }
 

@@ -1,0 +1,20 @@
+{
+  "preview": "hud-preview.html",
+  "regions": [
+    "approach",
+    "pinch",
+    "held",
+    "flight",
+    "bounce1",
+    "bounce2",
+    "landing",
+    "success",
+    "help",
+    "more",
+    "reward",
+    "growth"
+  ],
+  "sourceCoverage": true,
+  "renderedGeometryVerified": false,
+  "reason": "file protocol was denied by browser policy; current native UI receives independent device audit"
+}

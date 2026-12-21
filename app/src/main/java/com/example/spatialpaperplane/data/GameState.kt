@@ -12,11 +12,15 @@ import androidx.compose.runtime.setValue
 object GameState {
     private var preferences: SharedPreferences? = null
     var coins by mutableIntStateOf(0)
+    var lifetimeCoins by mutableIntStateOf(0)
+    var rewardRevision by mutableIntStateOf(0)
+    var lastRewardCoins by mutableIntStateOf(0)
     var bestDistance by mutableStateOf(0f)
     var totalDistance by mutableStateOf(0f)
     val unlockedPlanes = mutableStateMapOf(PlaneType.CLASSIC to true)
     var lastFlightWasRecord by mutableStateOf(false)
     var lastUnlockMessage by mutableStateOf("")
+    var lastGrowthMessage by mutableStateOf("")
     var lastLaunchSpeed by mutableStateOf(0f)
     var challengeIndex by mutableIntStateOf(0)
     var lastChallengeCompleted by mutableStateOf(false)
@@ -72,10 +76,15 @@ object GameState {
         unlockedPlanes.clear()
         val unlocked = saved.getStringSet("unlockedPlanes", null)
         PlaneType.entries.filter { it == PlaneType.CLASSIC || it.name in unlocked.orEmpty() ||
-            (unlocked == null && it == currentPlane) || totalDistance >= it.unlockDistance }
+            (unlocked == null && it == currentPlane) || (!saved.contains("lifetimeCoins") && totalDistance >= it.unlockDistance) }
             .forEach { unlockedPlanes[it] = true }
         if (!isUnlocked(currentPlane)) currentPlane = PlaneType.CLASSIC
         Upgrade.entries.forEach { upgrades[it] = saved.getInt(it.name, 0).coerceIn(0, it.maxLevel) }
+        lifetimeCoins = if (saved.contains("lifetimeCoins")) saved.getInt("lifetimeCoins", coins).coerceAtLeast(coins)
+            else CoinGrowth.legacyEarnings(coins, upgrades.toMap())
+        applyCoinGrowth()
+        // Persist the migration once so new automatic levels are never counted as old purchases.
+        saveProgress()
     }
 
     fun saveProgress() {
@@ -83,6 +92,7 @@ object GameState {
         if (HandState.testInput) return
         preferences?.edit()?.apply {
             putInt("coins", coins)
+            putInt("lifetimeCoins", lifetimeCoins)
             putFloat("best", bestDistance)
             putFloat("totalDistance", totalDistance)
             putInt("challengeIndex", challengeIndex)
@@ -143,19 +153,30 @@ object GameState {
 
     fun nextPlaneToUnlock(): PlaneType? = PlaneType.entries.firstOrNull { !isUnlocked(it) }
 
+    fun growthText(): String {
+        val next = CoinGrowth.nextThreshold(lifetimeCoins) ?: return "成长已满级 · 继续挑战反弹落点和纪录"
+        val nextType = CoinGrowth.planeAtLevel(CoinGrowth.level(lifetimeCoins) + 1)
+        val change = if (!isUnlocked(nextType)) "进化为${nextType.displayName}" else "提升飞行能力"
+        return "再赚 ${next - lifetimeCoins} 金币$change"
+    }
+
+    private fun applyCoinGrowth() {
+        val level = CoinGrowth.level(lifetimeCoins)
+        val gained = PlaneType.entries.filter { !isUnlocked(it) && lifetimeCoins >= CoinGrowth.threshold(it) }
+        gained.forEach { unlockedPlanes[it] = true }
+        if (gained.isNotEmpty()) currentPlane = gained.maxBy { it.ordinal }
+        lastUnlockMessage = gained.joinToString("、") { it.displayName }
+        Upgrade.entries.forEach { upgrades[it] = maxOf(levelOf(it), level.coerceAtMost(it.maxLevel)) }
+    }
+
     fun challengeTarget(): Float? = FlightGoals.target(challengeIndex)
 
     fun objectiveText(): String {
         if (!firstThrowDone) return "先成功投掷一次"
         if (lastLandingHit) return if (lastTrickBonus > 0) "反弹命中落点 · +${8 + lastTrickBonus} 金币"
             else "命中真实落点 · +8 金币"
-        if (landingTargetText.isNotEmpty()) return landingTargetText
-        val target = challengeTarget()
-        if (lastChallengeCompleted) return if (target != null)
-            "达成 %.1f m · 下次 %.1f m".format(lastChallengeTarget, target)
-        else "七项挑战完成 · 继续刷新纪录"
-        return if (target != null) "本轮目标 %.1f m".format(target)
-        else "挑战纪录 %.2f m".format(bestDistance)
+        if (currentFlightProgress > 0f && lastRewardCoins == 0 && landingTargetText.isNotEmpty()) return landingTargetText
+        return growthText()
     }
 
     var lastBounceCount by mutableIntStateOf(0)
@@ -163,6 +184,7 @@ object GameState {
 
     /** Book one completed flight; the gameplay lifecycle prevents duplicate settlement. */
     fun recordFlight(distance: Float, baseCoins: Int, landedInTarget: Boolean = false, bounces: Int = 0): Int {
+        val oldGrowthLevel = CoinGrowth.level(lifetimeCoins)
         val meters = distance.coerceAtLeast(0f)
         val target = challengeTarget()
         lastChallengeTarget = target ?: 0f
@@ -173,15 +195,19 @@ object GameState {
         lastFlightWasRecord = meters > bestDistance + 0.01f
         bestDistance = maxOf(bestDistance, meters)
         totalDistance += meters
-        val newlyUnlocked = PlaneType.entries.filter { !isUnlocked(it) && totalDistance >= it.unlockDistance }
-        newlyUnlocked.forEach { unlockedPlanes[it] = true }
-        lastUnlockMessage = newlyUnlocked.joinToString("、") { it.displayName }
         lastLandingHit = landedInTarget
         lastBounceCount = bounces.coerceIn(0, 2)
         lastTrickBonus = if (landedInTarget) lastBounceCount * 4 else 0
         if (landedInTarget) landingHits++
         val earned = baseCoins + meters.toInt() + challengeCoins + (if (landedInTarget) 8 else 0) + lastTrickBonus
-        coins += earned
+        coins = CoinGrowth.add(coins, earned)
+        lifetimeCoins = CoinGrowth.add(lifetimeCoins, earned)
+        applyCoinGrowth()
+        lastGrowthMessage = when {
+            lastUnlockMessage.isNotEmpty() -> "自动进化为$lastUnlockMessage"
+            CoinGrowth.level(lifetimeCoins) > oldGrowthLevel -> "飞行能力升级 · Lv.${CoinGrowth.level(lifetimeCoins)}"
+            else -> ""
+        }
         saveProgress()
         return earned
     }
@@ -191,16 +217,9 @@ object GameState {
     /** Cost to go from `level` → `level+1`. */
     fun costAtLevel(u: Upgrade): Int = u.baseCost * (levelOf(u) + 1)
 
-    /** Try to upgrade. Returns true if purchase succeeded. */
+    /** Legacy purchase entry is disabled; coins now advance automatic growth without a debit. */
     fun tryUpgrade(u: Upgrade): Boolean {
-        val lvl = levelOf(u)
-        if (lvl >= u.maxLevel) return false
-        val cost = u.baseCost * (lvl + 1)
-        if (coins < cost) return false
-        coins -= cost
-        upgrades[u] = lvl + 1
-        saveProgress()
-        return true
+        return false
     }
 
     /** Per-level bonus multiplier — upgrade levels 1..maxLevel. */

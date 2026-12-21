@@ -124,6 +124,21 @@ object MeshScanManager {
         return coverage.values.any { it.coversBelow(point) }
     }
 
+    /** Measured triangle intersection from the same committed geometry used by coverage. */
+    fun surfaceBelow(position: Vector3, referenceEntity: Entity): Pair<Vector3, Long>? {
+        if (root.scene == null) return null
+        val point = root.convertPositionFrom(position, referenceEntity)
+        var highest: Float? = null
+        var supportId: Long? = null
+        coverage.forEach { (uuid, snapshot) ->
+            val y = snapshot.highestBelow(point) ?: return@forEach
+            val entity = meshes[uuid] ?: return@forEach
+            if (highest == null || y > highest!!) { highest = y; supportId = entity.id }
+        }
+        val y = highest ?: return null
+        return referenceEntity.convertPositionFrom(Vector3(point.x,y,point.z),root) to (supportId ?: return null)
+    }
+
     private fun publishCoverage() {
         bounds = if (coverage.isEmpty()) null else Bounds(
             Vector3(coverage.values.minOf { it.min.x }, coverage.values.minOf { it.min.y }, coverage.values.minOf { it.min.z }),

@@ -17,8 +17,6 @@ import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.tracking.hand.HandJoint
 import com.pico.spatial.tracking.hand.HandPose
-import kotlin.math.atan2
-import kotlin.math.exp
 
 /** Only the hand that grabbed the plane can release it. Tracking loss cancels instead of throwing. */
 class HandThrowSystem : System() {
@@ -27,8 +25,7 @@ class HandThrowSystem : System() {
     private var activePlane: Entity? = null
     private var grabbingRight: Boolean? = null
     private var lastSeen = 0L
-    private var gripYawOffset = 0f
-    private var heldYaw = 0f
+    private var gripRotationInPalm = Quat.identity()
     private var gripOffset = Vector3.ZERO
     private var lastDiagnosticNs = 0L
     private var lastDiagnosticReason = ""
@@ -73,12 +70,6 @@ class HandThrowSystem : System() {
 
     private fun pinchPosition(hand: HandPose): Vector3 = GameplayManager.planeRoot.convertPositionFrom(
         (hand.joint(HandJoint.Index.THUMB_TIP).position + hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f, null)
-
-    private fun yaw(rotation: Quat, fallback: Float): Float {
-        val forward = rotation.rotateVector(Vector3(0f, 0f, -1f))
-        return if (forward.x * forward.x + forward.z * forward.z < 0.01f) fallback else
-            atan2(-forward.x, -forward.z)
-    }
 
     override fun update(context: SceneUpdateContext) {
         val plane = GameplayManager.getCurrentPlane() ?: return
@@ -129,7 +120,6 @@ class HandThrowSystem : System() {
         // HandTracking joint poses are global; the plane transform is parent-local.
         val pinchPosition = pinchPosition(hand)
         val palm = hand.joint(HandJoint.Index.PALM)
-        val rotation = root.convertRotationFrom(palm.rotation, null)
         val distance = (pinchPosition - tx.position).length()
         val reason = when {
             grabbingRight != null -> "held"
@@ -151,8 +141,8 @@ class HandThrowSystem : System() {
                 (hand.joint(HandJoint.Index.THUMB_TIP).position +
                     hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f - palm.position)
             previousGripPoint = null
-            heldYaw = yaw(tx.quaternion, 0f)
-            gripYawOffset = heldYaw - yaw(rotation, heldYaw)
+            gripRotationInPalm = GripAim.rotationInPalm(gripInPalm)
+            tx.quaternion = root.convertRotationFrom(palm.rotation * gripRotationInPalm, null)
             val offset = tx.quaternion.conjugate().rotateVector(tx.position - pinchPosition)
             val halfSize = PaperPlaneFactory.collisionSize(comp.planeType) * 0.5f
             gripOffset = Vector3(offset.x.coerceIn(-halfSize.x,halfSize.x),
@@ -199,16 +189,10 @@ class HandThrowSystem : System() {
                 (GameConfig.VELOCITY_SAMPLE_WINDOW * 1_000_000_000L).toLong()) history.removeFirst()
         }
         if (coherent) {
-            heldYaw = yaw(rotation, heldYaw - gripYawOffset) + gripYawOffset
-            val target = Quat(Vector3.UP, heldYaw)
-            tx.quaternion = Quat.slerp(tx.quaternion, target,
-                (1f - exp(-12f * context.deltaTime)).coerceIn(0f, 1f))
-            val carriedPoint = if (fingersOpening) gripPoint else pinchPosition
-            val targetPosition = carriedPoint + tx.quaternion.rotateVector(gripOffset)
-            val movement = targetPosition - tx.position
-            val follow = if (movement.length() >= 0.02f) 1f else
-                (1f - exp(-40f * context.deltaTime)).coerceIn(0f, 1f)
-            tx.position += movement * follow
+            // A grabbed paper is rigid in the palm: preserve pitch and roll as well as
+            // yaw, with no extra rotation lag and no inherited idle-heading offset.
+            tx.quaternion = root.convertRotationFrom(palm.rotation * gripRotationInPalm, null)
+            tx.position = gripPoint + tx.quaternion.rotateVector(gripOffset)
         }
         if (pinch <= GameConfig.PINCH_RELEASE_THRESHOLD) {
             if (!coherent || !GameplayManager.canThrow() || !MeshScanManager.contains(gripPoint, root)) {

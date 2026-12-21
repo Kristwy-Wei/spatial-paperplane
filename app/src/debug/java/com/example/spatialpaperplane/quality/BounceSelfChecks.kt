@@ -5,6 +5,7 @@ import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
 import com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory
 import com.example.spatialpaperplane.ecs.systems.BounceMotion
 import com.example.spatialpaperplane.ecs.systems.GameplayManager
+import com.example.spatialpaperplane.ecs.systems.LandingChallenge
 import com.example.spatialpaperplane.manager.MeshScanManager
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.resource.ShapeResource
@@ -72,12 +73,13 @@ internal object BounceSelfChecks {
         val root = GameplayManager.planeRoot
         val shape = ShapeResource.createBox(PaperPlaneFactory.collisionSize(comp.planeType))
         val fixture = try {
-            listOf(0.35f, 0.55f, 0.75f).flatMap { elevation ->
+            val bases = listOfNotNull(tx.position, LandingChallenge.target?.position?.plus(Vector3(0f, 1f, 0f)))
+            bases.flatMap { base -> listOf(-0.15f, 0.10f, 0.35f, 0.55f, 0.75f).flatMap { elevation ->
                 (0 until 16).mapNotNull { i ->
                     val angle = i * Math.PI.toFloat() / 8f
                     val dir = Vector3(cos(angle), 0f, sin(angle))
                     val heading = Quat(Vector3.UP, atan2(-dir.x, -dir.z))
-                    val start = tx.position + Vector3(0f, elevation, 0f)
+                    val start = base + Vector3(0f, elevation, 0f)
                     if (!MeshScanManager.contains(start, root)) return@mapNotNull null
                     val hit = root.scene!!.convexCast(shape, start, heading, dir, 1.6f,
                         CollisionCastHitMode.NEAREST, CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), root)
@@ -91,7 +93,7 @@ internal object BounceSelfChecks {
                         }) return@mapNotNull null
                     Triple(start, dir, hit)
                 }
-            }.minByOrNull { it.third.distance }
+            } }.minByOrNull { it.third.distance }
         } finally { shape.close() }
         if (fixture == null) {
             for (name in listOf("real-ecs-wall-reflects", "real-bounce-continues-without-settlement",
@@ -113,7 +115,8 @@ internal object BounceSelfChecks {
         record("real-bounce-continues-without-settlement", !comp.hasHitMesh && !comp.isBeingHeld &&
             GameState.coins == before, "velocity=${comp.velocity} coins=$before->${GameState.coins}")
         record("real-bounce-has-spatial-effect", GameplayManager.activeEffectCount() > 0 &&
-            GameplayManager.activeBurstParticleCount() >= 36 &&
+            GameplayManager.activeBurstParticleCount() >= 96 && GameplayManager.activeCollisionFlashCount() > 0 &&
+            GameplayManager.collisionFlashesHaveNoCollider() &&
             GameplayManager.lastHitAudioValid && GameplayManager.audioIsPlaying(),
             "effects=${GameplayManager.activeEffectCount()} burstParticles=${GameplayManager.activeBurstParticleCount()} " +
                 "hitAudio=${GameplayManager.lastHitAudioValid}")

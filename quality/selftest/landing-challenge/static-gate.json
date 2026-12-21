@@ -1,7 +1,9 @@
 {
   "staticGate": "PASS",
-  "hardwareGate": "PENDING",
-  "shortRegression": "144 checks not yet verified",
-  "competitionReady": false,
-  "longSoak": "Deferred by user for this iteration"
+  "engineeringGate": "PASS",
+  "currentShortRegression": "169/169",
+  "sdkBom": "6.2.8",
+  "compilationInputs": 70,
+  "longSoak": "Deferred by user",
+  "appFps": "Not measured for this model version"
 }

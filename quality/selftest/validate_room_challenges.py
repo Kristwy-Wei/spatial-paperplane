@@ -19,6 +19,8 @@ def require(value, message):
 def validate_ricochet(root, args):
     evidence = root / "quality/selftest/landing-challenge"
     summary = read(evidence / "candidate-summary.json")
+    expected = summary.get("expectedChecks", 144)
+    result_file = summary.get("regressionFile", "final-144-results.json")
     for variant, apk in (("debug", args.debug), ("release", args.release)):
         require(hashlib.sha256(apk.read_bytes()).hexdigest() == summary[variant + "Sha256"],
                 f"Wrong {variant} candidate APK")
@@ -36,17 +38,17 @@ def validate_ricochet(root, args):
     require(audit["passed"] and audit["counts"]["error"] == 0, "Candidate source audit failed")
     if args.static_only:
         print(json.dumps({"staticGate": "PASS", "hardwareGate": "PENDING",
-                          "shortRegression": "144 checks not yet verified", "competitionReady": False,
+                          "shortRegression": f"{expected} checks not yet verified", "competitionReady": False,
                           "longSoak": summary["longSoak"]}, ensure_ascii=False, indent=2))
         return
-    require((evidence / "final-144-results.json").is_file(), "Current 144-check hardware result is missing")
-    regression = read(evidence / "final-144-results.json")
+    require((evidence / result_file).is_file(), "Current hardware result is missing")
+    regression = read(evidence / result_file)
     require(regression["complete"] and regression["error"] is None and
             regression["runId"] == summary["regressionRunId"] and regression["pid"] == summary["regressionPid"],
             "Wrong or incomplete current regression")
     checks = regression["results"]
-    require(len(checks) == 144 and len({item["name"] for item in checks}) == 144 and
-            all(item["passed"] is True for item in checks), "Not all 144 checks passed")
+    require(len(checks) == expected and len({item["name"] for item in checks}) == expected and
+            all(item["passed"] is True for item in checks), f"Not all {expected} checks passed")
     release = read(evidence / "release-validation.json")
     require(release["installedSha256"] == summary["releaseSha256"] and release["launchSucceeded"] and
             release["menusRestored"] and release["restartSucceeded"], "Current Release checks failed")
@@ -56,7 +58,7 @@ def validate_ricochet(root, args):
     require(runtime["passed"] and runtime["counts"]["error"] == 0 and
             runtime["coverage"]["discoveredComponents"] > 0 and not runtime["snapshot"]["truncated"],
             "Missing or failed current runtime audit")
-    print(json.dumps({"engineeringGate": "PASS", "shortRegression": "144/144", "competitionReady": False,
+    print(json.dumps({"engineeringGate": "PASS", "shortRegression": f"{expected}/{expected}", "competitionReady": False,
                       "longSoak": summary["longSoak"], "unverified": summary["unverified"]},
                      ensure_ascii=False, indent=2))
 

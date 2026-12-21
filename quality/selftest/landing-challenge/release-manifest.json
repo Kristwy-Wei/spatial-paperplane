@@ -1,6 +1,10 @@
 {
-  "debugReceiverAbsentFromDex": true,
-  "soakHarnessAbsentFromDex": true,
-  "bounceHarnessAbsentFromDex": true,
-  "debugServiceAbsentFromDex": true
+  "SelfTestReceiverAbsentFromDex": true,
+  "SelfTestServiceAbsentFromDex": true,
+  "SoakSessionAbsentFromDex": true,
+  "BounceSelfChecksAbsentFromDex": true,
+  "GripAimSelfChecksAbsentFromDex": true,
+  "CoinGrowthSelfChecksAbsentFromDex": true,
+  "PlaneVisualSelfChecksAbsentFromDex": true,
+  "PlayerProgressGuardAbsentFromDex": true
 }

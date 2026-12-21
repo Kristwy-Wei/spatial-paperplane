@@ -21,7 +21,10 @@ class PaperPlaneComponent(
     var lastBounceTime: Float = -1f,
     var lastBounceNormal: Vector3 = Vector3.ZERO,
     var lastBouncePosition: Vector3 = Vector3.ZERO,
+    var glideForward: Vector3 = Vector3(0f, 0f, -1f),
+    var wingOpenFraction: Float = 0f,
+    var visualTier: Int = 0,
 ) : Component() {
     override fun clone() = PaperPlaneComponent(planeType, flightTime, hasHitMesh, isBeingHeld,
-        velocity, endReason, bounceCount, lastBounceTime, lastBounceNormal, lastBouncePosition)
+        velocity, endReason, bounceCount, lastBounceTime, lastBounceNormal, lastBouncePosition, glideForward, wingOpenFraction, visualTier)
 }

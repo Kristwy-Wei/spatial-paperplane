@@ -5,10 +5,7 @@
     "warning": 0,
     "info": 0
   },
-  "coverage": {
-    "totalRequiredComponents": 2,
-    "requiredComponents": 2,
-    "discoveredComponents": 2
-  },
-  "truncated": false
+  "discoveredComponents": 2,
+  "requiredComponents": 2,
+  "snapshotTruncated": false
 }

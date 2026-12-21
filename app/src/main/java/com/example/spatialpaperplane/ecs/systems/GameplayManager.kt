@@ -25,6 +25,7 @@ import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.core.math.Quat
 import kotlin.math.atan2
+import kotlin.math.acos
 import kotlin.random.Random
 import com.pico.spatial.core.ecs.ObjectAudioComponent
 import com.pico.spatial.core.ecs.resource.AudioResource
@@ -90,6 +91,10 @@ object GameplayManager {
     fun activeBurstParticleCount(): Int = fxRoot.getChildren().sumOf {
         it.components[ParticleComponent::class.java]?.mainBurstCount?.value ?: 0
     }
+    fun activeCollisionFlashCount(): Int = CollisionFlash.count()
+    fun collisionFlashesHaveNoCollider(): Boolean = CollisionFlash.purelyVisual()
+    fun activeRewardCoinCount(): Int = FlightRewardFx.count()
+    fun rewardCoinsHaveNoCollider(): Boolean = FlightRewardFx.purelyVisual()
 
     private fun stopFlightSound() {
         flightPlayer?.stop()
@@ -225,11 +230,19 @@ object GameplayManager {
     }
 
     fun onPlaneReleased(plane: Entity) {
+        plane.components[PaperPlaneComponent::class.java]?.let { comp ->
+            val horizontal = Vector3(comp.velocity.x, 0f, comp.velocity.z)
+            val nose = plane.components[TransformComponent::class.java]?.quaternion?.rotateVector(Vector3(0f, 0f, -1f))
+                ?: Vector3(0f, 0f, -1f)
+            val heading = if (horizontal.length() > 0.2f) horizontal else Vector3(nose.x, 0f, nose.z)
+            if (heading.length() > 0.001f) comp.glideForward = heading / heading.length()
+        }
         GameState.planeGrabbed = false
         GameState.lastChallengeCompleted = false
         GameState.lastLandingHit = false
         GameState.lastBounceCount = 0
         GameState.lastTrickBonus = 0
+        GameState.lastRewardCoins = 0
         LandingChallenge.beginFlight()
         GameState.resetDistance()
         setTrailEmitting(plane, true)
@@ -258,7 +271,7 @@ object GameplayManager {
         val contactRadius = PaperPlaneFactory.collisionSize(comp.planeType).length() * 0.5f + 0.08f
         val contact = if ((hitPosition - tx.position).length() <= contactRadius) hitPosition else tx.position
         spawnCollisionBurst(fxRoot.convertPositionFrom(contact, planeRoot), comp.bounceCount)
-        GameState.status = if (comp.bounceCount == 1) "反弹！继续飞向金色圆环" else "二连反弹！落点奖励翻倍"
+        GameState.status = if (comp.bounceCount == 1) "💥 反弹！继续飞向金色圆环" else "💥 二连反弹！落点奖励翻倍"
         Log.d(GameConfig.LOG_TAG, "Mesh bounce ${comp.bounceCount}: normal=$normal velocity=${comp.velocity}")
         return true
     }
@@ -279,8 +292,9 @@ object GameplayManager {
         if (burstedPlanes.add(plane)) spawnCollisionBurst(fxRoot.convertPositionFrom(contactPosition, planeRoot))
         val earned = GameState.recordFlight(GameState.currentDistance, GameConfig.COINS_PER_HIT,
             LandingChallenge.settle(planePosition), comp.bounceCount)
+        showReward(planePosition, earned)
         GameState.lastFlightDistance = GameState.currentDistance
-        GameState.lastResult = "碰到房间物体 · +%d 金币".format(earned) + achievementText()
+        GameState.lastResult = "💥 碰到房间物体 · +%d 金币".format(earned) + achievementText()
         GameState.status = GameState.lastResult
         Log.d(GameConfig.LOG_TAG, "Plane hit mesh: distance=${GameState.currentDistance} earned=$earned coins=${GameState.coins}")
         scheduleRespawn(plane)
@@ -296,6 +310,7 @@ object GameplayManager {
         stopFlightSound()
         setTrailEmitting(plane, false)
         val earned = awardFlight(1)
+        plane.components[TransformComponent::class.java]?.position?.let { showReward(it, earned) }
         val reason = when (end) {
             FlightEnd.SCAN_BOUNDARY -> "到达已扫描房间边界"
             FlightEnd.SCAN_CHANGED -> "房间数据更新，本次飞行已停止"
@@ -315,12 +330,18 @@ object GameplayManager {
             GameState.lastFlightWasRecord -> "新纪录"
             else -> ""
         }
-        val unlock = if (GameState.lastUnlockMessage.isNotEmpty()) " · 解锁${GameState.lastUnlockMessage}" else ""
+        val unlock = if (GameState.lastGrowthMessage.isNotEmpty()) " · ${GameState.lastGrowthMessage}" else ""
         return (if (primary.isNotEmpty()) " · $primary" else "") + unlock
     }
 
     private fun awardFlight(base: Int): Int = GameState.recordFlight(GameState.currentDistance, base,
         bounces = currentPlane?.components?.get(PaperPlaneComponent::class.java)?.bounceCount ?: 0)
+
+    private fun showReward(position: Vector3, earned: Int) {
+        GameState.lastRewardCoins = earned
+        GameState.rewardRevision++
+        FlightRewardFx.spawn(fxRoot, fxRoot.convertPositionFrom(position, planeRoot), earned)
+    }
 
     private fun scheduleRespawn(plane: Entity) {
         handler.postDelayed({
@@ -350,6 +371,9 @@ object GameplayManager {
             player?.let { if (it.isPlaying()) it.stop(); it.close() }
         }
         effectPlayers.clear()
+        CollisionFlash.reset()
+        FlightRewardFx.reset()
+        GameState.lastRewardCoins = 0
         handler.removeCallbacksAndMessages(null)
         currentPlane?.destroy()
         currentPlane = null
@@ -374,13 +398,26 @@ object GameplayManager {
         }.getOrNull()
         val material = com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial.create().apply {
             setBaseColor(Color4(0f, 0f, 0f, 0f))
+            setBlendingMode(com.pico.spatial.core.ecs.resource.BlendingMode.TRANSPARENT)
         }
         val burst = ModelEntity(box ?: MeshResource.createBox(Vector3(0.01f, 0.01f, 0.01f), 0f), material)
         burst.setName("FxBurst")
         burst.components[TransformComponent::class.java]?.position = position
+        // The flash stays at contact; only its visual plane faces the viewer for legibility.
+        cameraAnchor?.let { camera ->
+            val towardCamera = fxRoot.convertPositionFrom(Vector3.ZERO, camera) - position
+            if (towardCamera.length() > 0.001f) {
+                val normal = towardCamera / towardCamera.length()
+                val axis = Vector3.cross(Vector3(0f, 0f, 1f), normal)
+                burst.components[TransformComponent::class.java]?.quaternion = if (axis.length() > 0.001f)
+                    Quat(axis / axis.length(), acos(normal.z.coerceIn(-1f, 1f)))
+                else if (normal.z < 0f) Quat(Vector3.UP, Math.PI.toFloat()) else Quat.identity()
+            }
+        }
+        CollisionFlash.spawn(burst)
 
         val pc = ParticleComponent()
-        pc.maxParticleCount = if (bounceCount == 1) 36 else 64
+        pc.maxParticleCount = if (bounceCount == 1) 96 else 128
         pc.isLoop = false    // single burst
         pc.birthRate = 0f
         pc.mainBurstCount = ParticleIntVaryingProperty(value = pc.maxParticleCount)
@@ -389,9 +426,9 @@ object GameplayManager {
         pc.mainBurstStartTime = 0f
         pc.mainBurstTime = 0.1f
         pc.isEmitting = true
-        pc.lifetime = 0.5f
-        pc.startSize = if (bounceCount == 1) 0.025f else 0.04f
-        pc.startSpeed = if (bounceCount == 2) 1.1f else 0.8f
+        pc.lifetime = 0.65f
+        pc.startSize = if (bounceCount == 1) 0.075f else 0.10f
+        pc.startSpeed = if (bounceCount == 2) 1.6f else 1.3f
         pc.emitSpreadingAngle = 180f   // hemispherical outward
         pc.emitterShape = ParticleEmitterShape(
             ParticleEmitterShapeType.SPHERE,
@@ -424,6 +461,7 @@ object GameplayManager {
         effectHandler.postDelayed({
             if (!effectPlayers.containsKey(burst)) return@postDelayed
             effectPlayers.remove(burst)?.close()
+            CollisionFlash.remove(burst)
             runCatching { burst.destroy() }
         }, 1100L)
     }

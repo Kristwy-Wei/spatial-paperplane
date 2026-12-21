@@ -1,14 +1,13 @@
 {
   "engineeringGate": "PASS",
-  "shortRegression": "144/144",
+  "shortRegression": "169/169",
   "competitionReady": false,
-  "longSoak": "Deferred by user for this iteration",
+  "longSoak": "Deferred by user",
   "unverified": [
-    "Human grab/throw comfort and bounce appearance",
-    "Human spatial audio and physical room alignment",
-    "Current continuous human gameplay recording",
-    "System saved-room archive binding",
-    "Formal VibeLab and competition submission",
-    "Application FPS: no fresh app samples; Runtime90FPS is separate"
+    "Current-version human gesture comfort and perceived reward/impact quality",
+    "Spatial audio perception and physical room alignment",
+    "Current continuous human recording",
+    "Application FPS: not measured for current model version",
+    "Formal VibeLab and competition submission"
   ]
 }

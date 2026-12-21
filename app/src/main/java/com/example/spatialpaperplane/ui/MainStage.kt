@@ -210,6 +210,7 @@ private fun HudPanel() {
                 Text("靠近飞机，捏合拇指和食指。抓住后在身前空处前甩松手，不用举过头；让手保持在视野内。轻甩近、用力甩远，松手后自然滑翔。",
                     fontSize = 15.sp, color = Color.White)
                 Text("飞行结束会结算金币并重生，没有生命次数限制。", fontSize = 14.sp, color = Color.White)
+                Text("单次挑战从 0.5 米开始，达成有额外金币；累计路程解锁新飞机。", fontSize = 14.sp, color = Color.White)
                 Button(onClick = { GameState.showHelp = false }) { Text("回到游戏") }
             }
             more -> {
@@ -225,6 +226,7 @@ private fun HudPanel() {
                 }
                 Text("挑战纪录 ${"%.2f".format(GameState.bestDistance)} m", fontSize = 14.sp, color = Color.White)
                 Text("累计路程 ${"%.1f".format(GameState.totalDistance)} m", fontSize = 14.sp, color = Color.White)
+                Text("单次挑战 ${GameState.challengeIndex}/${com.example.spatialpaperplane.data.FlightGoals.count}", fontSize = 14.sp, color = Color.White)
                 GameState.nextPlaneToUnlock()?.let { next ->
                     Text("再飞 ${"%.1f".format((next.unlockDistance - GameState.totalDistance).coerceAtLeast(0f))} m 解锁${next.displayName}",
                         fontSize = 14.sp, color = Color.White)
@@ -237,6 +239,7 @@ private fun HudPanel() {
                     Text("路程 ${"%.2f".format(distance)} m", fontSize = 18.sp, color = Color.White)
                     Text("金币 ${GameState.coins}", fontSize = 18.sp, color = Color(0xFFFFC107))
                 }
+                Text(GameState.objectiveText(), fontSize = 14.sp, color = Color.White)
                 Text(if (com.example.spatialpaperplane.BuildConfig.DEBUG && HandState.testInput)
                     "正在自动自测" else GameState.status, fontSize = 16.sp, color = Color.White)
                 Button(onClick = { more = true }, enabled = !GameState.planeGrabbed) { Text("更多") }

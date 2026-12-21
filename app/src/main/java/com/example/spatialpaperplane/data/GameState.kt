@@ -18,6 +18,9 @@ object GameState {
     var lastFlightWasRecord by mutableStateOf(false)
     var lastUnlockMessage by mutableStateOf("")
     var lastLaunchSpeed by mutableStateOf(0f)
+    var challengeIndex by mutableIntStateOf(0)
+    var lastChallengeCompleted by mutableStateOf(false)
+    var lastChallengeTarget by mutableStateOf(0f)
     var currentDistance by mutableStateOf(0f)
     var lastFlightDistance by mutableStateOf(0f)
     var showRoomMesh by mutableStateOf(false)
@@ -61,6 +64,7 @@ object GameState {
         currentPlane = PlaneType.entries.firstOrNull { it.name == saved.getString("plane", "CLASSIC") }
             ?: PlaneType.CLASSIC
         totalDistance = saved.getFloat("totalDistance", 0f).coerceAtLeast(0f)
+        challengeIndex = saved.getInt("challengeIndex", 0).coerceIn(0, FlightGoals.count)
         unlockedPlanes.clear()
         val unlocked = saved.getStringSet("unlockedPlanes", null)
         PlaneType.entries.filter { it == PlaneType.CLASSIC || it.name in unlocked.orEmpty() ||
@@ -77,6 +81,7 @@ object GameState {
             putInt("coins", coins)
             putFloat("best", bestDistance)
             putFloat("totalDistance", totalDistance)
+            putInt("challengeIndex", challengeIndex)
             putStringSet("unlockedPlanes", unlockedPlanes.filterValues { it }.keys.map { it.name }.toSet())
             putString("plane", currentPlane.name)
             Upgrade.entries.forEach { putInt(it.name, levelOf(it)) }
@@ -133,16 +138,34 @@ object GameState {
 
     fun nextPlaneToUnlock(): PlaneType? = PlaneType.entries.firstOrNull { !isUnlocked(it) }
 
+    fun challengeTarget(): Float? = FlightGoals.target(challengeIndex)
+
+    fun objectiveText(): String {
+        if (!firstThrowDone) return "先成功投掷一次"
+        val target = challengeTarget()
+        if (lastChallengeCompleted) return if (target != null)
+            "达成 %.1f m · 下次 %.1f m".format(lastChallengeTarget, target)
+        else "七项挑战完成 · 继续刷新纪录"
+        return if (target != null) "本轮目标 %.1f m".format(target)
+        else "挑战纪录 %.2f m".format(bestDistance)
+    }
+
     /** Book one completed flight; the gameplay lifecycle prevents duplicate settlement. */
     fun recordFlight(distance: Float, baseCoins: Int): Int {
         val meters = distance.coerceAtLeast(0f)
+        val target = challengeTarget()
+        lastChallengeTarget = target ?: 0f
+        lastChallengeCompleted = target != null && meters >= target
+        val challengeCoins = if (lastChallengeCompleted) FlightGoals.reward(challengeIndex) else 0
+        if (lastChallengeCompleted) challengeIndex++
+        if (FlightGoals.isFirstThrow(meters, lastLaunchSpeed)) recordFirstThrow()
         lastFlightWasRecord = meters > bestDistance + 0.01f
         bestDistance = maxOf(bestDistance, meters)
         totalDistance += meters
         val newlyUnlocked = PlaneType.entries.filter { !isUnlocked(it) && totalDistance >= it.unlockDistance }
         newlyUnlocked.forEach { unlockedPlanes[it] = true }
         lastUnlockMessage = newlyUnlocked.joinToString("、") { it.displayName }
-        val earned = baseCoins + meters.toInt()
+        val earned = baseCoins + meters.toInt() + challengeCoins
         coins += earned
         saveProgress()
         return earned

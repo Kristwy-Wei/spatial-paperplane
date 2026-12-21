@@ -251,6 +251,9 @@ class SelfTestReceiver : BroadcastReceiver() {
         val savedUnlocked = GameState.unlockedPlanes.toMap()
         val savedRecord = GameState.lastFlightWasRecord
         val savedUnlockMessage = GameState.lastUnlockMessage
+        val savedChallenge = GameState.challengeIndex
+        val savedChallengeCompleted = GameState.lastChallengeCompleted
+        val savedChallengeTarget = GameState.lastChallengeTarget
         HandState.testInput = true
         GameState.upgrades.clear()
         fun record(name: String, passed: Boolean, evidence: Any) {
@@ -274,7 +277,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             val entryTransform = checkNotNull(entryPlane.components[TransformComponent::class.java])
             val entryRoot = GameplayManager.planeRoot
             val realSurface = entryRoot.scene!!.rayCast(entryTransform.position + Vector3(0f,0.5f,0f),
-                Vector3(0f,-1f,0f),2f,CollisionCastHitMode.NEAREST,
+                Vector3(0f,-1f,0f),20f,CollisionCastHitMode.NEAREST,
                 CollisionGroup(GameConfig.GROUP_SPATIAL_MESH),entryRoot).results.first()
             entryTransform.position = realSurface.position - Vector3(0f,0.1f,0f)
             GameState.planeGrabbed = false
@@ -329,6 +332,15 @@ class SelfTestReceiver : BroadcastReceiver() {
             record("bounded-hand-diagnostic-has-positions", HandThrowSystem.diagnostics().size in 1..48 &&
                 HandThrowSystem.diagnostics().any { it.handPosition != null && it.planePosition != null && it.distance != null },
                 HandThrowSystem.diagnostics().last().toString())
+            HandState.right = null; HandState.left = null
+            GameplayManager.spawnPlane(forceRespawn = true)
+            val hintPosition = checkNotNull(GameplayManager.getCurrentPlane()?.components?.get(TransformComponent::class.java)).position
+            repeat(5) { SyntheticHands.feedHand(hintPosition,false,true); delay(16) }
+            record("open-hand-near-plane-shows-pinch-step", !GameState.planeGrabbed &&
+                GameState.status.startsWith("手已靠近"), GameState.status)
+            repeat(5) { SyntheticHands.feedHand(hintPosition+Vector3(0.5f,0f,0f),false,true); delay(16) }
+            record("open-hand-far-plane-shows-approach-step", !GameState.planeGrabbed &&
+                GameState.status.startsWith("把手靠近"), GameState.status)
             HandState.right = null; HandState.left = null
             fun glide(type: PlaneType, hz: Int): Pair<Vector3, Vector3> {
                 var velocity = Vector3(0f,1f,-4.5f)
@@ -443,6 +455,32 @@ class SelfTestReceiver : BroadcastReceiver() {
             }
             record("real-ecs-release-force-ordering", measuredStrengths[1] > measuredStrengths[0] * 1.4f &&
                 measuredStrengths[2] > measuredStrengths[1] * 1.4f, measuredStrengths)
+            record("first-throw-excludes-drop-and-vertical-fall", !FlightGoals.isFirstThrow(0f,0f) &&
+                !FlightGoals.isFirstThrow(0.01f,3f), "A drop or vertical fall does not finish the first-throw goal")
+            record("first-throw-accepts-short-natural-flight", FlightGoals.isFirstThrow(0.25f,0.4f),
+                "0.25 horizontal meters with measured release speed 0.4 m/s is enough")
+            GameState.challengeIndex = 0
+            val goalCoins = GameState.coins
+            GameState.recordFlight(0.49f,1)
+            record("room-challenge-does-not-award-below-target", GameState.challengeIndex == 0 &&
+                !GameState.lastChallengeCompleted && GameState.coins == goalCoins+1, GameState.challengeIndex)
+            val goalBefore = GameState.coins
+            GameState.recordFlight(0.5f,1)
+            record("room-challenge-awards-short-first-target", GameState.challengeIndex == 1 &&
+                GameState.lastChallengeCompleted && GameState.coins == goalBefore+4 &&
+                GameState.challengeTarget() == 1f, "0.5 m: base 1 + challenge 3; next target 1 m")
+            val repeatBefore = GameState.coins
+            GameState.recordFlight(0.8f,1)
+            record("room-challenge-cannot-farm-completed-target", GameState.challengeIndex == 1 &&
+                !GameState.lastChallengeCompleted && GameState.coins == repeatBefore+1, GameState.challengeIndex)
+            GameState.recordFlight(5f,1)
+            record("room-challenge-advances-one-target-per-flight", GameState.challengeIndex == 2 &&
+                GameState.challengeTarget() == 1.5f, "Long throw advances one milestone, not all milestones")
+            GameState.challengeIndex = FlightGoals.count
+            val completedCoins = GameState.coins
+            GameState.recordFlight(5f,1)
+            record("completed-room-challenges-give-no-repeat-bonus", GameState.challengeTarget() == null &&
+                !GameState.lastChallengeCompleted && GameState.coins == completedCoins+6, GameState.challengeIndex)
             GameState.currentPlane = PlaneType.CLASSIC
             GameState.totalDistance = 0f
             GameState.unlockedPlanes.clear();GameState.unlockedPlanes[PlaneType.CLASSIC]=true
@@ -680,6 +718,18 @@ class SelfTestReceiver : BroadcastReceiver() {
             record("release-receipt-records-input-source-and-sample-age", releaseReceipt?.synthetic == true &&
                 releaseReceipt.samples >= 2 && releaseReceipt.sampleSpanMs >= 25f && releaseReceipt.newestSampleAgeMs >= 10f,
                 releaseReceipt.toString())
+            GameplayManager.spawnPlane(forceRespawn = true)
+            val pausedPlane = checkNotNull(GameplayManager.getCurrentPlane())
+            val pausedGrab = checkNotNull(pausedPlane.components[TransformComponent::class.java]).position
+            repeat(8) { SyntheticHands.feedHand(pausedGrab,true,true); delay(16) }
+            repeat(12) { i -> SyntheticHands.feedHand(pausedGrab+Vector3(0f,(i+1)*0.04f,0f),true,true); delay(16) }
+            val pausedPosition = pausedGrab+Vector3(0f,0.48f,0f)
+            repeat(16) { SyntheticHands.feedHand(pausedPosition,true,true,pinchStrength=0.5f); delay(16) }
+            SyntheticHands.feedHand(pausedPosition,false,true)
+            delay(30)
+            record("long-opening-pause-does-not-reuse-old-throw", GameplayManager.getCurrentPlane() === pausedPlane &&
+                pausedPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == false &&
+                GameState.lastLaunchSpeed == 0f, "Opening pause exceeds 150 ms; stale previous motion adds no impulse")
             HandState.right = null; HandState.left = null
             GameState.coins = 200
             for (upgrade in Upgrade.entries) {
@@ -761,6 +811,9 @@ class SelfTestReceiver : BroadcastReceiver() {
             GameState.totalDistance = savedTotalDistance
             GameState.unlockedPlanes.clear(); GameState.unlockedPlanes.putAll(savedUnlocked)
             GameState.lastFlightWasRecord = savedRecord; GameState.lastUnlockMessage = savedUnlockMessage
+            GameState.challengeIndex = savedChallenge
+            GameState.lastChallengeCompleted = savedChallengeCompleted
+            GameState.lastChallengeTarget = savedChallengeTarget
             GameState.showHelp = false
             GameState.currentPlane = savedType
             GameState.lastResult = savedResult
@@ -780,7 +833,7 @@ class SelfTestReceiver : BroadcastReceiver() {
     }
 
 
-    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 105 }
+    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 115 }
 }
 
 internal object SyntheticHands {

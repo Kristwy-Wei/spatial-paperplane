@@ -102,7 +102,7 @@ object GameplayManager {
         active = true
     }
 
-    fun canThrow(): Boolean = active && GameState.roomCalibrationConfirmed &&
+    fun canThrow(): Boolean = active && GameState.roomReady && GameState.roomCalibrationConfirmed &&
         GameState.meshCount > 0 && currentPlane?.components?.get(TransformComponent::class.java)
             ?.position?.let { com.example.spatialpaperplane.manager.MeshScanManager.contains(it, planeRoot) } == true
 
@@ -136,7 +136,7 @@ object GameplayManager {
             Vector3(0f,0f,-0.15f), Vector3(0f,0f,0.15f), Vector3(-0.3f,0f,0f),
             Vector3(0.3f,0f,0f), Vector3(0f,0f,-0.3f), Vector3(0f,0f,0.3f))
         for (offset in offsets) {
-            val hit = planeRoot.scene?.rayCast(tx.position + offset + Vector3(0f,1f,0f), Vector3(0f,-1f,0f), 2f,
+            val hit = planeRoot.scene?.rayCast(tx.position + offset + Vector3(0f,1f,0f), Vector3(0f,-1f,0f), 20f,
                 CollisionCastHitMode.NEAREST, CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), planeRoot)
                 ?.results?.firstOrNull() ?: continue
             if (!meshes.isRoomMesh(hit.entity)) continue
@@ -151,8 +151,11 @@ object GameplayManager {
 
     fun refreshRoomReadiness() {
         val position = currentPlane?.components?.get(TransformComponent::class.java)?.position
+        val physicsReady = position != null && planeRoot.scene?.rayCast(position, Vector3(0f,-1f,0f),20f,
+            CollisionCastHitMode.NEAREST,CollisionGroup(GameConfig.GROUP_SPATIAL_MESH),planeRoot)
+            ?.results?.any { com.example.spatialpaperplane.manager.MeshScanManager.isRoomMesh(it.entity) } == true
         GameState.roomReady = active && GameState.roomCalibrationConfirmed && GameState.meshCount > 0 &&
-            position != null && com.example.spatialpaperplane.manager.MeshScanManager.contains(position, planeRoot)
+            physicsReady && position != null && com.example.spatialpaperplane.manager.MeshScanManager.contains(position, planeRoot)
         if (position != null && !GameState.planeGrabbed && currentPlane?.components?.get(PaperPlaneComponent::class.java)?.isBeingHeld == true) {
             GameState.status = when {
                 !GameState.roomCalibrationConfirmed -> "请先完成本房间标定"
@@ -216,10 +219,10 @@ object GameplayManager {
 
     fun onPlaneReleased(plane: Entity) {
         GameState.planeGrabbed = false
-        GameState.recordFirstThrow()
+        GameState.lastChallengeCompleted = false
         GameState.resetDistance()
         setTrailEmitting(plane, true)
-        GameState.status = "飞行中 · 躲开真实家具"
+        GameState.status = "已出手 · 让飞机自然滑翔"
         prepareFlightSound(plane)
         updateFlightSound(plane, plane.components[PaperPlaneComponent::class.java]?.velocity?.length() ?: 0f, 0f)
         flightPlayer?.play()
@@ -246,7 +249,7 @@ object GameplayManager {
         if (burstedPlanes.add(plane)) spawnCollisionBurst(fxRoot.convertPositionFrom(contactPosition, planeRoot))
         val earned = awardFlight(GameConfig.COINS_PER_HIT)
         GameState.lastFlightDistance = GameState.currentDistance
-        GameState.lastResult = "撞到房间物体 · %.1f 米 · +%d 金币".format(GameState.currentDistance, earned) + achievementText()
+        GameState.lastResult = "碰到家具 · +%d 金币".format(earned) + achievementText()
         GameState.status = GameState.lastResult
         Log.d(GameConfig.LOG_TAG, "Plane hit mesh: distance=${GameState.currentDistance} earned=$earned coins=${GameState.coins}")
         scheduleRespawn(plane)
@@ -267,13 +270,14 @@ object GameplayManager {
             FlightEnd.SCAN_CHANGED -> "房间数据更新，本次飞行已停止"
             else -> "本次飞行结束"
         }
-        GameState.lastResult = "%s · %.1f 米 · +%d 金币".format(reason, GameState.currentDistance, earned) + achievementText()
+        GameState.lastResult = "%s · +%d 金币".format(reason, earned) + achievementText()
         GameState.status = GameState.lastResult
         Log.d(GameConfig.LOG_TAG, "Plane ended: reason=$reason distance=${GameState.currentDistance}")
         scheduleRespawn(plane)
     }
 
     private fun achievementText(): String =
+        (if (GameState.lastChallengeCompleted) " · 挑战达成" else "") +
         (if (GameState.lastFlightWasRecord) " · 新纪录" else "") +
             (if (GameState.lastUnlockMessage.isNotEmpty()) " · 解锁${GameState.lastUnlockMessage}" else "")
 

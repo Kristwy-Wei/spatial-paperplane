@@ -57,10 +57,16 @@ internal object SoakSession {
         val savedLastDistance = GameState.lastFlightDistance
         val savedTotalDistance = GameState.totalDistance
         val savedUnlocked = GameState.unlockedPlanes.toMap()
+        val savedChallenge = GameState.challengeIndex
+        val savedChallengeCompleted = GameState.lastChallengeCompleted
+        val savedChallengeTarget = GameState.lastChallengeTarget
+        val savedRecord = GameState.lastFlightWasRecord
+        val savedUnlockMessage = GameState.lastUnlockMessage
         val runId = System.currentTimeMillis()
         report = JSONObject().put("runId", runId).put("durationSeconds", seconds)
             .put("complete", false).put("iterations", 0).put("profile", profile)
             .put("input", "synthetic joints; real room/SDK/render/audio")
+            .put("meshTargetStrategy", "Prefer a real scanned surface below the plane; horizontal mesh cases remain in short regression")
         HandState.testInput = true
         GameState.showHelp = false
         PlaneType.entries.forEach { GameState.unlockedPlanes[it] = true }
@@ -109,9 +115,21 @@ internal object SoakSession {
                                 ?.takeIf { MeshScanManager.isRoomMesh(it.entity) && it.distance > 0.45f }
                                 ?.let { dir to it.distance }
                         }
-                        checkNotNull(candidates.filter { it.first.y == 0f }.minByOrNull { it.second }
-                            ?: candidates.minByOrNull { it.second }) { "No real Mesh target" }.first
-                    } else Vector3(0f, 0f, -1f)
+                        // A horizontal ray alone does not prove the gravity-driven swept flight can reach it.
+                        // Use the scanned surface below as the stable long-run collision fixture.
+                        checkNotNull(candidates.firstOrNull { it.first.y < 0f }
+                            ?: candidates.filter { it.first.y == 0f }.minByOrNull { it.second }) { "No real Mesh target" }.first
+                    } else {
+                        // A fixed forward launch can cross a real concave scan gap before release.
+                        // Plan only a valid starting corridor; gameplay still decides collision/boundary.
+                        val directions = listOf(Vector3(0f,0f,-1f),Vector3(1f,0f,0f),
+                            Vector3(-1f,0f,0f),Vector3(0f,0f,1f))
+                        checkNotNull(directions.filter { dir ->
+                            (0..7).all { MeshScanManager.contains(start+dir*(it*0.018f),root) }
+                        }.maxByOrNull { dir ->
+                            (1..20).takeWhile { MeshScanManager.contains(start+dir*(it*0.1f),root) }.size
+                        }) { "No covered free-flight release corridor" }
+                    }
                     repeat(7) { i ->
                         SyntheticHands.feedHand(start + direction * (i * 0.018f), true, right)
                         delay(16)
@@ -200,6 +218,10 @@ internal object SoakSession {
                 GameState.upgrades.clear(); GameState.upgrades.putAll(savedUpgrades)
                 GameState.totalDistance = savedTotalDistance
                 GameState.unlockedPlanes.clear(); GameState.unlockedPlanes.putAll(savedUnlocked)
+                GameState.challengeIndex = savedChallenge
+                GameState.lastChallengeCompleted = savedChallengeCompleted
+                GameState.lastChallengeTarget = savedChallengeTarget
+                GameState.lastFlightWasRecord = savedRecord; GameState.lastUnlockMessage = savedUnlockMessage
                 GameState.currentPlane = savedType; GameState.showHelp = false
                 GameState.lastResult = savedResult
                 GameState.lastFlightDistance = savedLastDistance

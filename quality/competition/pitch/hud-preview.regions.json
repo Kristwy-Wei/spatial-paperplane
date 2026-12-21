@@ -1,0 +1,64 @@
+{
+  "revision": "room-challenges-20261221",
+  "preview": "hud-preview.html",
+  "regions": [
+    {
+      "id": "approach",
+      "label": "靠近飞机",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
+      "covered": true
+    },
+    {
+      "id": "pinch",
+      "label": "轻捏抓取",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
+      "covered": true
+    },
+    {
+      "id": "held",
+      "label": "前甩松手",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
+      "covered": true
+    },
+    {
+      "id": "flight",
+      "label": "自然滑翔",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
+      "covered": true
+    },
+    {
+      "id": "success",
+      "label": "挑战达成",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
+      "covered": true
+    },
+    {
+      "id": "all",
+      "label": "刷新纪录",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
+      "covered": true
+    },
+    {
+      "id": "help",
+      "label": "帮助中的挑战说明",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "covered": true
+    },
+    {
+      "id": "more",
+      "label": "更多中的挑战进度",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "covered": true
+    }
+  ],
+  "unchangedSurfaces": [
+    "Native upgrade shop"
+  ],
+  "verificationLimit": "Web text/layout review only; actual SpatialUI rendering requires current device capture"
+}

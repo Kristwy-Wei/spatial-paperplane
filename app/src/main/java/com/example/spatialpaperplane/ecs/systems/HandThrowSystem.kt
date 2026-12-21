@@ -105,6 +105,8 @@ class HandThrowSystem : System() {
             diagnose(now, grabbingRight, null, null, tx.position, "tracking unavailable",handFrame.timeNs)
             GameState.handLabel = "未检测到手"
             GameState.pinching = false
+            if (grabbingRight == null && GameState.roomReady)
+                GameState.status = "伸出手，靠近身前纸飞机"
             if (grabbingRight != null && now - lastSeen > 500_000_000L) {
                 grabbingRight = null
                 history.clear()
@@ -153,7 +155,9 @@ class HandThrowSystem : System() {
             Log.d(GameConfig.LOG_TAG, "Grab detected: right=$right position=$pinchPosition")
         }
         if (grabbingRight == null) {
-            if (pinch >= GameConfig.PINCH_GRAB_THRESHOLD) GameState.status = when {
+            GameState.status = when {
+                GameplayManager.canThrow() && distance < 0.35f -> "手已靠近 · 拇指和食指轻捏"
+                GameplayManager.canThrow() -> "把手靠近身前纸飞机"
                 distance >= 0.35f -> "把捏合的手靠近飞机"
                 !GameState.roomCalibrationConfirmed -> "请先完成房间标定"
                 else -> "飞机位置尚未覆盖，请在更多里重新放置"
@@ -178,7 +182,10 @@ class HandThrowSystem : System() {
                 GameState.status = "请回到已扫描房间内再松手投掷"
                 return
             }
-            val handVelocity = ThrowMotion.estimateVelocity(history.map { ThrowMotion.Sample(it.position, it.time) })
+            val latestSample = history.lastOrNull()?.time
+            val handVelocity = if (latestSample != null && handFrame.timeNs - latestSample <= 150_000_000L)
+                ThrowMotion.estimateVelocity(history.map { ThrowMotion.Sample(it.position, it.time) })
+            else Vector3.ZERO
             comp.velocity = ThrowMotion.launchVelocity(handVelocity, comp.planeType, GameState.throwForceMultiplier())
             GameState.lastLaunchSpeed = comp.velocity.length()
             if (BuildConfig.DEBUG) {

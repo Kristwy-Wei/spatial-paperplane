@@ -73,5 +73,8 @@
   "recording": "Two attempts produced empty files; no valid video or temporal motion claim",
   "engineeringGate": "PASS",
   "competitionReady": false,
-  "evidenceScope": "Aggregated engineering results. Complete device evidence retained locally; no human comfort or physical alignment acceptance."
+  "evidenceScope": "Aggregated engineering results. Complete device evidence retained locally; no human comfort or physical alignment acceptance.",
+  "status": "historical_115_version_not_current",
+  "currentEvidence": "quality/selftest/landing-challenge/candidate-summary.json",
+  "scope": "Historical115 and1801-second soak only; neither validates current generated-model iteration"
 }

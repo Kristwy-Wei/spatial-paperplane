@@ -5,12 +5,11 @@
   "rehearsal.html": {
     "scriptsSyntaxValid": true
   },
-  "hudRegions": {
-    "count": 10,
-    "unique": true
-  },
+  "regionIndex": "quality/competition/pitch/hud-preview-source-index.json",
   "story": {
     "seconds": 180,
     "continuous": true
-  }
+  },
+  "scope": "Static JavaScript syntax and source index only; no browser-rendered verification",
+  "modelFigure": "Actual generated-model SDK mesh geometry; illustrative palette"
 }

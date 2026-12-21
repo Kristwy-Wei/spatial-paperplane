@@ -1,0 +1,397 @@
+package com.example.spatialpaperplane.ecs.systems
+
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.example.spatialpaperplane.data.GameConfig
+import com.example.spatialpaperplane.data.GameState
+import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
+import com.example.spatialpaperplane.ecs.components.FlightEnd
+import com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.ModelEntity
+import com.pico.spatial.core.ecs.ParticleComponent
+import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.particle.ParticleBlendingMode
+import com.pico.spatial.core.ecs.particle.ParticleColorGradient
+import com.pico.spatial.core.ecs.particle.ParticleColorGradientMode
+import com.pico.spatial.core.ecs.particle.ParticleColorType
+import com.pico.spatial.core.ecs.particle.ParticleEmissionLocation
+import com.pico.spatial.core.ecs.particle.ParticleEmitterShape
+import com.pico.spatial.core.ecs.particle.ParticleEmitterShapeType
+import com.pico.spatial.core.ecs.resource.MeshResource
+import com.pico.spatial.core.math.Color4
+import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.core.math.Quat
+import kotlin.math.atan2
+import com.pico.spatial.core.lifecycle.Cancellable
+import com.pico.spatial.core.ecs.ObjectAudioComponent
+import com.pico.spatial.core.ecs.resource.AudioResource
+import com.pico.spatial.core.ecs.audio.AudioPlayerController
+import com.pico.spatial.core.ecs.audio.DistanceAttenuationMode
+import com.pico.spatial.core.ecs.simulation.CollisionCastHitMode
+import com.pico.spatial.core.ecs.simulation.CollisionGroup
+
+/** Single flight lifecycle; all plane and effect transforms use the world scene roots. */
+object GameplayManager {
+    var cameraAnchor: Entity? = null
+    var lastThrowRejection: String? = null
+        internal set
+    var lastThrowRejectedPosition: Vector3? = null
+        internal set
+    val planeRoot = Entity().apply { setName("PaperPlaneRoot") }
+    private val fxRoot = Entity().apply { setName("FxRoot") }
+    @Volatile var lastPinchValue = 0f
+    @Volatile var lastPinching = false
+    var collisionCancel: Cancellable? = null
+    var collisionUpdateCancel: Cancellable? = null
+    private var currentPlane: Entity? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val effectHandler = Handler(Looper.getMainLooper())
+    private val effectPlayers = HashMap<Entity, AudioPlayerController?>()
+    private val burstedPlanes = HashSet<Entity>()
+    private var active = false
+    private var flightSound: AudioResource? = null
+    private var hitSound: AudioResource? = null
+    private var flightPlayer: AudioPlayerController? = null
+
+    fun loadSounds() {
+        if (flightSound == null) flightSound = AudioResource.load("paper-flight", "asset://audio/flight.wav").also { it.toGlobal() }
+        if (hitSound == null) hitSound = AudioResource.load("paper-hit", "asset://audio/hit.wav").also { it.toGlobal() }
+        currentPlane?.let(::prepareFlightSound)
+    }
+
+    private fun prepareFlightSound(plane: Entity) {
+        if (flightPlayer?.valid == true && flightPlayer?.entity?.id == plane.id) return
+        stopFlightSound()
+        flightPlayer = flightSound?.let { plane.prepareAudio(it).apply { setLoop(true) } }
+    }
+
+    fun flightAudioPrepared(): Boolean = flightPlayer?.valid == true && (flightPlayer?.getDuration() ?: -1L) > 0L
+
+    var lastHitAudioPosition: Vector3? = null
+        private set
+    var lastHitAudioValid = false
+        private set
+
+    // Keep native positional rendering; use gentler room-scale distance attenuation for quiet paper sounds.
+    private fun soundDistance(position: Vector3, root: Entity): Float = cameraAnchor?.let {
+        (position - root.convertPositionFrom(Vector3.ZERO, it)).length()
+    } ?: 0f
+
+    fun updateFlightSound(plane: Entity, speed: Float, flightTime: Float) {
+        val position = plane.components[TransformComponent::class.java]?.position ?: return
+        val volume = ((0.32f + speed * 0.055f).coerceAtMost(0.78f) /
+            (1f + soundDistance(position, planeRoot) * 0.18f)) * (flightTime / 0.12f).coerceIn(0.6f, 1f)
+        plane.components[ObjectAudioComponent::class.java]?.volume = volume
+    }
+
+    fun audioIsPlaying(): Boolean = flightPlayer?.isPlaying() == true
+    fun activeEffectCount(): Int = fxRoot.getChildrenCount()
+
+    private fun stopFlightSound() {
+        flightPlayer?.stop()
+        flightPlayer?.close()
+        flightPlayer = null
+    }
+
+    fun initialize(worldRoot: Entity, camera: Entity) {
+        cameraAnchor = camera
+        worldRoot.addChild(planeRoot)
+        worldRoot.addChild(fxRoot)
+        active = true
+    }
+
+    fun canThrow(): Boolean = active && GameState.roomCalibrationConfirmed &&
+        GameState.meshCount > 0 && currentPlane?.components?.get(TransformComponent::class.java)
+            ?.position?.let { com.example.spatialpaperplane.manager.MeshScanManager.contains(it, planeRoot) } == true
+
+    fun describeThrowBlock(): String = when {
+        !active -> "gameplay paused"
+        !GameState.roomCalibrationConfirmed -> "system room calibration not confirmed"
+        GameState.meshCount == 0 -> "no room mesh"
+        currentPlane == null -> "no plane"
+        else -> "plane outside loaded mesh coverage"
+    }
+
+    fun onScanCoverageChanged() {
+        placeIdlePlaneAboveScannedSurface()
+        refreshRoomReadiness()
+        val plane = currentPlane ?: return
+        val comp = plane.components[PaperPlaneComponent::class.java] ?: return
+        if (!active || comp.isBeingHeld || comp.hasHitMesh) return
+        val position = plane.components[TransformComponent::class.java]?.position ?: return
+        if (!com.example.spatialpaperplane.manager.MeshScanManager.contains(position, planeRoot)) {
+            onPlaneExpired(plane, FlightEnd.SCAN_CHANGED)
+        }
+    }
+
+    private fun placeIdlePlaneAboveScannedSurface() {
+        val plane = currentPlane ?: return
+        val comp = plane.components[PaperPlaneComponent::class.java] ?: return
+        val tx = plane.components[TransformComponent::class.java] ?: return
+        val meshes = com.example.spatialpaperplane.manager.MeshScanManager
+        if (!active || !comp.isBeingHeld || comp.hasHitMesh || GameState.planeGrabbed || !GameState.roomCalibrationConfirmed) return
+        val offsets = listOf(Vector3.ZERO, Vector3(-0.15f,0f,0f), Vector3(0.15f,0f,0f),
+            Vector3(0f,0f,-0.15f), Vector3(0f,0f,0.15f), Vector3(-0.3f,0f,0f),
+            Vector3(0.3f,0f,0f), Vector3(0f,0f,-0.3f), Vector3(0f,0f,0.3f))
+        for (offset in offsets) {
+            val hit = planeRoot.scene?.rayCast(tx.position + offset + Vector3(0f,1f,0f), Vector3(0f,-1f,0f), 2f,
+                CollisionCastHitMode.NEAREST, CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), planeRoot)
+                ?.results?.firstOrNull() ?: continue
+            if (!meshes.isRoomMesh(hit.entity)) continue
+            val resting = hit.position + Vector3(0f, PaperPlaneFactory.collisionSize(comp.planeType).y * 0.5f + 0.12f, 0f)
+            if (offset == Vector3.ZERO && tx.position.y >= resting.y && meshes.contains(tx.position, planeRoot)) return
+            if (!meshes.contains(resting, planeRoot)) continue
+            tx.position = resting
+            GameState.status = "靠近飞机，用拇指和食指轻捏"
+            return
+        }
+    }
+
+    fun refreshRoomReadiness() {
+        val position = currentPlane?.components?.get(TransformComponent::class.java)?.position
+        GameState.roomReady = active && GameState.roomCalibrationConfirmed && GameState.meshCount > 0 &&
+            position != null && com.example.spatialpaperplane.manager.MeshScanManager.contains(position, planeRoot)
+        if (position != null && !GameState.planeGrabbed && currentPlane?.components?.get(PaperPlaneComponent::class.java)?.isBeingHeld == true) {
+            GameState.status = when {
+                !GameState.roomCalibrationConfirmed -> "请先完成本房间标定"
+                GameState.meshCount == 0 -> "正在读取已标定的房间"
+                !GameState.roomReady -> "飞机位置尚未覆盖，请在更多里重新放置"
+                GameState.status.startsWith("飞机位置") || GameState.status.startsWith("未读取房间") ||
+                    GameState.status.startsWith("正在读取") || GameState.status.startsWith("请先完成") ->
+                    "靠近飞机，用拇指和食指轻捏"
+                else -> GameState.status
+            }
+        }
+        GameState.roomReadStatus = when {
+            !GameState.roomCalibrationConfirmed -> "请先完成本房间标定"
+            GameState.meshCount == 0 -> "正在读取房间"
+            GameState.roomReady -> "飞机当前位置已覆盖"
+            else -> "飞机位置没有覆盖，请重新放置"
+        }
+    }
+
+    fun spawnPlane(
+        initialType: com.example.spatialpaperplane.data.PlaneType = GameState.currentPlane,
+        forceRespawn: Boolean = false,
+    ) {
+        if (!active) return
+        if (!forceRespawn && currentPlane?.components?.get(PaperPlaneComponent::class.java)?.hasHitMesh == false) return
+        handler.removeCallbacksAndMessages(null)
+        stopFlightSound()
+        currentPlane?.destroy()
+        burstedPlanes.clear()
+        val plane = PaperPlaneFactory.create(initialType)
+        planeRoot.addChild(plane)
+        val camera = cameraAnchor ?: return
+        plane.components[TransformComponent::class.java]?.apply {
+            position = planeRoot.convertPositionFrom(Vector3(0f, -0.18f, -0.65f), camera)
+            val forward = planeRoot.convertRotationFrom(Quat.identity(), camera).rotateVector(Vector3(0f, 0f, -1f))
+            quaternion = Quat(Vector3.UP, atan2(-forward.x, -forward.z))
+        }
+        currentPlane = plane
+        GameState.planeGrabbed = false
+        GameState.resetDistance()
+        GameState.status = if (GameState.meshCount == 0) "未读取房间。请先完成系统房间标定" else
+            "靠近飞机，用拇指和食指轻捏"
+        if (GameState.meshCount > 0 && !com.example.spatialpaperplane.manager.MeshScanManager.contains(
+                plane.components[TransformComponent::class.java]!!.position, planeRoot)) {
+            GameState.status = "飞机不在已标定范围内。请回到扫描的房间，再点重新放置"
+        }
+        placeIdlePlaneAboveScannedSurface()
+        refreshRoomReadiness()
+        prepareFlightSound(plane)
+        Log.d(GameConfig.LOG_TAG, "Plane spawned: $initialType pos=${plane.components[TransformComponent::class.java]?.position} parent=${plane.getParent()?.getName()}")
+    }
+
+    fun getCurrentPlane(): Entity? = currentPlane
+
+    fun onPlaneGrabbed(plane: Entity) {
+        GameState.planeGrabbed = true
+        prepareFlightSound(plane)
+        setTrailEmitting(plane, false)
+        GameState.status = "已抓住 · 在身前空处前甩并松手"
+    }
+
+    fun onPlaneReleased(plane: Entity) {
+        GameState.planeGrabbed = false
+        GameState.recordFirstThrow()
+        GameState.resetDistance()
+        setTrailEmitting(plane, true)
+        GameState.status = "飞行中 · 躲开真实家具"
+        prepareFlightSound(plane)
+        updateFlightSound(plane, plane.components[PaperPlaneComponent::class.java]?.velocity?.length() ?: 0f, 0f)
+        flightPlayer?.play()
+        Log.d(GameConfig.LOG_TAG, "Spatial flight audio: valid=${flightPlayer?.valid} playing=${flightPlayer?.isPlaying()}")
+    }
+
+    private fun setTrailEmitting(plane: Entity, emitting: Boolean) {
+        plane.components[ParticleComponent::class.java]?.isEmitting = emitting
+    }
+
+    fun onMeshHit(plane: Entity, hitPosition: Vector3) {
+        val comp = plane.components[PaperPlaneComponent::class.java] ?: return
+        if (!active || plane !== currentPlane || comp.hasHitMesh || comp.isBeingHeld) return
+        comp.hasHitMesh = true
+        comp.endReason = FlightEnd.MESH_HIT
+        comp.velocity = Vector3.ZERO
+        stopFlightSound()
+        setTrailEmitting(plane, false)
+        val planePosition = plane.components[TransformComponent::class.java]?.position ?: return
+        val contactRadius = PaperPlaneFactory.collisionSize(comp.planeType).length() * 0.5f + 0.08f
+        // Initial-overlap casts on this device can return a zero contact point. The cast still proves
+        // a real mesh hit; keep its sound at the stopped aircraft rather than an unrelated origin.
+        val contactPosition = if ((hitPosition - planePosition).length() <= contactRadius) hitPosition else planePosition
+        if (burstedPlanes.add(plane)) spawnCollisionBurst(fxRoot.convertPositionFrom(contactPosition, planeRoot))
+        val earned = awardFlight(GameConfig.COINS_PER_HIT)
+        GameState.lastFlightDistance = GameState.currentDistance
+        GameState.lastResult = "撞到房间物体 · %.1f 米 · +%d 金币".format(GameState.currentDistance, earned) + achievementText()
+        GameState.status = GameState.lastResult
+        Log.d(GameConfig.LOG_TAG, "Plane hit mesh: distance=${GameState.currentDistance} earned=$earned coins=${GameState.coins}")
+        scheduleRespawn(plane)
+    }
+
+    fun onPlaneExpired(plane: Entity, end: FlightEnd = FlightEnd.EXPIRED) {
+        val comp = plane.components[PaperPlaneComponent::class.java] ?: return
+        if (!active || plane !== currentPlane || comp.hasHitMesh) return
+        comp.hasHitMesh = true
+        GameState.lastFlightDistance = GameState.currentDistance
+        comp.endReason = end
+        comp.velocity = Vector3.ZERO
+        stopFlightSound()
+        setTrailEmitting(plane, false)
+        val earned = awardFlight(1)
+        val reason = when (end) {
+            FlightEnd.SCAN_BOUNDARY -> "到达已扫描房间边界"
+            FlightEnd.SCAN_CHANGED -> "房间数据更新，本次飞行已停止"
+            else -> "本次飞行结束"
+        }
+        GameState.lastResult = "%s · %.1f 米 · +%d 金币".format(reason, GameState.currentDistance, earned) + achievementText()
+        GameState.status = GameState.lastResult
+        Log.d(GameConfig.LOG_TAG, "Plane ended: reason=$reason distance=${GameState.currentDistance}")
+        scheduleRespawn(plane)
+    }
+
+    private fun achievementText(): String =
+        (if (GameState.lastFlightWasRecord) " · 新纪录" else "") +
+            (if (GameState.lastUnlockMessage.isNotEmpty()) " · 解锁${GameState.lastUnlockMessage}" else "")
+
+    private fun awardFlight(base: Int): Int = GameState.recordFlight(GameState.currentDistance, base)
+
+    private fun scheduleRespawn(plane: Entity) {
+        handler.postDelayed({
+            if (active && currentPlane === plane) spawnPlane(forceRespawn = true)
+        }, (GameConfig.RESPAWN_DELAY * 1000).toLong())
+    }
+
+    fun switchPlane(type: com.example.spatialpaperplane.data.PlaneType): Boolean {
+        if (!GameState.isUnlocked(type)) return false
+        GameState.currentPlane = type
+        GameState.saveProgress()
+        spawnPlane(type, forceRespawn = true)
+        return true
+    }
+
+    fun resume() { active = true }
+
+    fun resetForPause() {
+        GameState.planeGrabbed = false
+        active = false
+        stopFlightSound()
+        effectHandler.removeCallbacksAndMessages(null)
+        effectPlayers.values.forEach { player ->
+            player?.let { if (it.isPlaying()) it.stop(); it.close() }
+        }
+        effectPlayers.clear()
+        handler.removeCallbacksAndMessages(null)
+        currentPlane?.destroy()
+        currentPlane = null
+        fxRoot.getChildren().forEach { it.destroy() }
+        flightSound?.close(); flightSound = null
+        hitSound?.close(); hitSound = null
+        GameState.resetDistance()
+        burstedPlanes.clear()
+    }
+
+    fun handleCollision(entityA: Entity?, entityB: Entity?, hitPosition: Vector3?) {
+        if (!active) return
+        val plane = currentPlane ?: return
+        val other = when {
+            entityA?.id == plane.id -> entityB
+            entityB?.id == plane.id -> entityA
+            else -> return
+        } ?: return
+        if (!com.example.spatialpaperplane.manager.MeshScanManager.isRoomMesh(other)) return
+        // Event coordinates are scene coordinates; gameplay contact positions use the plane root.
+        val pos = hitPosition?.let { planeRoot.convertPositionFrom(it, null) }
+            ?: plane.components[TransformComponent::class.java]?.position ?: return
+        val planePosition = plane.components[TransformComponent::class.java]?.position ?: return
+        val comp = plane.components[PaperPlaneComponent::class.java] ?: return
+        val radius = com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory.collisionSize(comp.planeType).length() * 0.5f + 0.08f
+        // Ignore a queued contact from an earlier held pose after the hand has moved away.
+        if ((pos - planePosition).length() > radius) return
+        onMeshHit(plane, pos)
+    }
+
+    // -------- FX helpers --------
+
+    /**
+     * Spawns a short-lived burst of sparks at [position]. Uses a tiny invisible
+     * ModelEntity + ParticleComponent so we have something to parent to fxRoot
+     * and automatically clean up after the burst finishes.
+     */
+    private fun spawnCollisionBurst(position: Vector3) {
+        val box = runCatching {
+            MeshResource.createBox(Vector3(0.01f, 0.01f, 0.01f), 0f)
+        }.getOrNull()
+        val material = com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial.create().apply {
+            setBaseColor(Color4(0f, 0f, 0f, 0f))
+        }
+        val burst = ModelEntity(box ?: MeshResource.createBox(Vector3(0.01f, 0.01f, 0.01f), 0f), material)
+        burst.setName("FxBurst")
+        burst.components[TransformComponent::class.java]?.position = position
+
+        val pc = ParticleComponent()
+        pc.maxParticleCount = 80
+        pc.isLoop = false    // single burst
+        pc.isEmitting = true
+        pc.lifetime = 0.5f
+        pc.startSize = 0.04f
+        pc.startSpeed = 0.8f
+        pc.emitSpreadingAngle = 180f   // hemispherical outward
+        pc.emitterShape = ParticleEmitterShape(
+            ParticleEmitterShapeType.SPHERE,
+            Vector3.ZERO,
+            ParticleEmissionLocation.VOLUME,
+            0.04f, 0f   // size = sphere radius 4cm
+        )
+        pc.blendingMode = ParticleBlendingMode.ADDITIVE
+        pc.isColorGradientEnabled = true
+        pc.colorGradient = ParticleColorGradient(
+            Color4(1.0f, 0.9f, 0.4f, 1.0f),    // start: gold
+            Color4(1.0f, 0.5f, 0.2f, 0.0f),    // end: orange→transparent
+            ParticleColorType.LINEAR,
+            Color4(0f, 0f, 0f, 0f),
+            ParticleColorGradientMode.LINEAR
+        )
+        burst.components.set(pc)
+        fxRoot.addChild(burst)
+        burst.components.set(ObjectAudioComponent(volume = 0.9f / (1f + soundDistance(position, fxRoot) * 0.14f),
+            distanceAttenuationMode = DistanceAttenuationMode.FIXED, reverbVolume = 0.2f))
+        val hitPlayer = hitSound?.let { burst.playAudio(it) }
+        lastHitAudioPosition = burst.components[TransformComponent::class.java]?.position?.let {
+            planeRoot.convertPositionFrom(it, fxRoot)
+        }
+        lastHitAudioValid = hitPlayer?.valid == true
+        effectPlayers[burst] = hitPlayer
+        Log.d(GameConfig.LOG_TAG, "Spatial hit audio: valid=${hitPlayer?.valid}")
+
+        // Auto-cleanup after burst lifetime + small buffer.
+        effectHandler.postDelayed({
+            if (!effectPlayers.containsKey(burst)) return@postDelayed
+            effectPlayers.remove(burst)?.close()
+            runCatching { burst.destroy() }
+        }, 1100L)
+    }
+}

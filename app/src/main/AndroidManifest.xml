@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="com.picovr.permission.HAND_TRACKING" />
+    <uses-permission android:name="com.picovr.permission.SPATIAL_DATA" />
+
+    <queries>
+        <package android:name="com.pvr.roomcapture" />
+    </queries>
+
+    <application
+        android:name=".platform.SpatialPaperPlaneApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SpatialPaperPlane">
+
+        <meta-data android:name="pico.spatial.isspatial" android:value="1" />
+        <meta-data android:name="handtracking" android:value="1" />
+        <meta-data android:name="enable_vst" android:value="1" />
+        <meta-data android:name="pico.spatial.sdk_version_string" android:value="6.2.8" />
+        <meta-data android:name="pico.spatial.sdk_version_major" android:value="6" />
+        <meta-data android:name="pico.spatial.sdk_version_minor" android:value="2" />
+        <meta-data android:name="pico.spatial.sdk_version_patch" android:value="8" />
+
+        <activity
+            android:name=".platform.LaunchActivity"
+            android:exported="true"
+            android:theme="@style/Theme.SpatialPaperPlane">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="pico.spatial.stage.id" android:value="PaperPlaneStage" />
+            <meta-data android:name="pico.spatial.stage.style" android:value="1" />
+            <meta-data android:name="pico.spatial.stage.upperlimb" android:value="1" />
+        </activity>
+
+        <provider
+            android:name="com.pico.spatial.ui.design.SpatialUIProvider"
+            android:authorities="com.example.spatialpaperplane.com.pico.spatial.ui.design.SpatialUIProvider"
+            android:enabled="true"
+            android:exported="false" />
+
+        <activity
+            android:name=".platform.UpgradeShopActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpatialPaperPlane" />
+
+        <activity
+            android:name="com.pico.spatial.ui.platform.stub.SpatialStubActivity"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation|keyboard|keyboardHidden"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -1,0 +1,22 @@
+package com.example.spatialpaperplane.ecs.components
+
+import com.example.spatialpaperplane.data.PlaneType
+import com.pico.spatial.core.ecs.Component
+import com.pico.spatial.core.math.Vector3
+
+enum class FlightEnd { MESH_HIT, SCAN_BOUNDARY, SCAN_CHANGED, EXPIRED }
+
+/** Marks a flying paper plane and carries its per-flight state. */
+class PaperPlaneComponent(
+    var planeType: PlaneType,
+    /** Seconds since release — used for lifetime/despawn. */
+    var flightTime: Float = 0f,
+    /** Has this plane already hit a mesh this flight? */
+    var hasHitMesh: Boolean = false,
+    /** Is it currently being held by the user's hand? */
+    var isBeingHeld: Boolean = true,
+    var velocity: Vector3 = Vector3.ZERO,
+    var endReason: FlightEnd? = null,
+) : Component() {
+    override fun clone() = PaperPlaneComponent(planeType, flightTime, hasHitMesh, isBeingHeld, velocity, endReason)
+}

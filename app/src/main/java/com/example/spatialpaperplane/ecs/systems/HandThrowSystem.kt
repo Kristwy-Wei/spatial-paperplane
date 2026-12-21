@@ -1,0 +1,216 @@
+package com.example.spatialpaperplane.ecs.systems
+
+import android.os.SystemClock
+import android.util.Log
+import com.example.spatialpaperplane.BuildConfig
+import com.example.spatialpaperplane.data.GameConfig
+import com.example.spatialpaperplane.data.GameState
+import com.example.spatialpaperplane.data.HandState
+import com.example.spatialpaperplane.manager.MeshScanManager
+import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
+import com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.SceneUpdateContext
+import com.pico.spatial.core.ecs.System
+import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.core.math.Quat
+import com.pico.spatial.tracking.hand.HandJoint
+import com.pico.spatial.tracking.hand.HandPose
+import kotlin.math.atan2
+import kotlin.math.exp
+
+/** Only the hand that grabbed the plane can release it. Tracking loss cancels instead of throwing. */
+class HandThrowSystem : System() {
+    private data class Sample(val position: Vector3, val time: Long)
+    private val history = ArrayDeque<Sample>()
+    private var activePlane: Entity? = null
+    private var grabbingRight: Boolean? = null
+    private var lastSeen = 0L
+    private var gripYawOffset = 0f
+    private var heldYaw = 0f
+    private var gripOffset = Vector3.ZERO
+    private var lastDiagnosticNs = 0L
+    private var lastDiagnosticReason = ""
+    private var fingersOpening = false
+
+    data class HandDiagnostic(val frameAgeMs: Long, val right: Boolean?, val pinch: Float?,
+        val distance: Float?, val handPosition: Vector3?, val planePosition: Vector3?,
+        val cameraPosition: Vector3?, val reason: String)
+
+    data class ReleaseDiagnostic(val synthetic: Boolean, val right: Boolean, val pinch: Float,
+        val samples: Int, val sampleSpanMs: Float, val newestSampleAgeMs: Float,
+        val handVelocity: Vector3, val launchVelocity: Vector3, val planePosition: Vector3)
+
+    companion object {
+        private val releases = ArrayDeque<ReleaseDiagnostic>()
+        @Synchronized fun releaseDiagnostics(): List<ReleaseDiagnostic> = releases.toList()
+        @Synchronized private fun appendRelease(value: ReleaseDiagnostic) {
+            if (releases.size == 16) releases.removeFirst()
+            releases.addLast(value)
+        }
+        private val recent = ArrayDeque<HandDiagnostic>()
+        @Synchronized fun diagnostics(): List<HandDiagnostic> = recent.toList()
+        @Synchronized private fun append(value: HandDiagnostic) {
+            if (recent.size == 48) recent.removeFirst()
+            recent.addLast(value)
+        }
+    }
+
+    private fun diagnose(now: Long, right: Boolean?, pinch: Float?, position: Vector3?,
+        planePosition: Vector3?, reason: String, frameTimeNs: Long) {
+        if (!BuildConfig.DEBUG || (now - lastDiagnosticNs < 250_000_000L && reason == lastDiagnosticReason)) return
+        lastDiagnosticNs = now
+        lastDiagnosticReason = reason
+        append(HandDiagnostic((now - frameTimeNs) / 1_000_000L, right, pinch,
+            if (position != null && planePosition != null) (position - planePosition).length() else null,
+            position, planePosition, GameplayManager.cameraAnchor?.let {
+                GameplayManager.planeRoot.convertPositionFrom(Vector3.ZERO, it)
+            }, reason))
+    }
+
+    private fun pinchPosition(hand: HandPose): Vector3 = GameplayManager.planeRoot.convertPositionFrom(
+        (hand.joint(HandJoint.Index.THUMB_TIP).position + hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f, null)
+
+    private fun yaw(rotation: Quat, fallback: Float): Float {
+        val forward = rotation.rotateVector(Vector3(0f, 0f, -1f))
+        return if (forward.x * forward.x + forward.z * forward.z < 0.01f) fallback else
+            atan2(-forward.x, -forward.z)
+    }
+
+    override fun update(context: SceneUpdateContext) {
+        val plane = GameplayManager.getCurrentPlane() ?: return
+        if (activePlane != plane) {
+            activePlane = plane
+            grabbingRight = null
+            history.clear()
+            fingersOpening = false
+        }
+        val comp = plane.components[PaperPlaneComponent::class.java] ?: return
+        if (!comp.isBeingHeld || comp.hasHitMesh) return
+        val handFrame = HandState.snapshot()
+        val now = SystemClock.elapsedRealtimeNanos()
+        val tx = plane.components[TransformComponent::class.java] ?: return
+        val hand = when (grabbingRight) {
+            true -> handFrame.right
+            false -> handFrame.left
+            null -> {
+                val candidates = listOfNotNull(handFrame.right, handFrame.left)
+                val eligible = candidates.filter { (HandState.pinchValue(it) ?: 0f) >= GameConfig.PINCH_GRAB_THRESHOLD &&
+                    (pinchPosition(it) - tx.position).length() < 0.35f }
+                (eligible.ifEmpty { candidates }).minByOrNull { (pinchPosition(it) - tx.position).length() }
+            }
+        }
+        if (hand == null || now - handFrame.timeNs > 500_000_000L) {
+            diagnose(now, grabbingRight, null, null, tx.position, "tracking unavailable",handFrame.timeNs)
+            GameState.handLabel = "未检测到手"
+            GameState.pinching = false
+            if (grabbingRight != null && now - lastSeen > 500_000_000L) {
+                grabbingRight = null
+                history.clear()
+                GameplayManager.spawnPlane(forceRespawn = true)
+                GameState.status = "手部跟踪中断，飞机已放回。请重新捏住"
+            }
+            return
+        }
+        lastSeen = now
+        val right = hand === handFrame.right
+        GameState.handLabel = if (right) "右手已识别" else "左手已识别"
+        val pinch = HandState.pinchValue(hand) ?: return
+        GameplayManager.lastPinchValue = pinch
+        GameplayManager.lastPinching = pinch >= 0.5f
+        GameState.pinching = GameplayManager.lastPinching
+        val root = GameplayManager.planeRoot
+        // HandTracking joint poses are global; the plane transform is parent-local.
+        val pinchPosition = pinchPosition(hand)
+        val palm = hand.joint(HandJoint.Index.PALM)
+        val rotation = root.convertRotationFrom(palm.rotation, null)
+        val distance = (pinchPosition - tx.position).length()
+        val reason = when {
+            grabbingRight != null -> "held"
+            pinch < GameConfig.PINCH_GRAB_THRESHOLD -> "fingers open"
+            distance >= 0.35f -> "hand too far"
+            !GameplayManager.canThrow() -> GameplayManager.describeThrowBlock()
+            else -> "grab eligible"
+        }
+        diagnose(now, right, pinch, pinchPosition, tx.position, reason,handFrame.timeNs)
+        if (grabbingRight == null && reason == "grab eligible") {
+            if (!MeshScanManager.freeze()) {
+                GameState.status = "房间数据仍在读取，稍后再捏住飞机"
+                return
+            }
+            grabbingRight = right
+            history.clear()
+            fingersOpening = false
+            heldYaw = yaw(tx.quaternion, 0f)
+            gripYawOffset = heldYaw - yaw(rotation, heldYaw)
+            val offset = tx.quaternion.conjugate().rotateVector(tx.position - pinchPosition)
+            val halfSize = PaperPlaneFactory.collisionSize(comp.planeType) * 0.5f
+            gripOffset = Vector3(offset.x.coerceIn(-halfSize.x,halfSize.x),
+                offset.y.coerceIn(-halfSize.y,halfSize.y),offset.z.coerceIn(-halfSize.z,halfSize.z))
+            tx.position = pinchPosition + tx.quaternion.rotateVector(gripOffset)
+            GameplayManager.onPlaneGrabbed(plane)
+            Log.d(GameConfig.LOG_TAG, "Grab detected: right=$right position=$pinchPosition")
+        }
+        if (grabbingRight == null) {
+            if (pinch >= GameConfig.PINCH_GRAB_THRESHOLD) GameState.status = when {
+                distance >= 0.35f -> "把捏合的手靠近飞机"
+                !GameState.roomCalibrationConfirmed -> "请先完成房间标定"
+                else -> "飞机位置尚未覆盖，请在更多里重新放置"
+            }
+            return
+        }
+        // Once fingers start to open, keep the last closed-hand samples and held pose.
+        // Opening the fingertips is not another movement of the grasped paper.
+        if (pinch <= 0.6f) fingersOpening = true
+        else if (fingersOpening) {
+            fingersOpening = false
+            history.clear()
+        }
+        if (pinch <= GameConfig.PINCH_RELEASE_THRESHOLD) {
+            if (!GameplayManager.canThrow()) {
+                GameplayManager.lastThrowRejection = GameplayManager.describeThrowBlock()
+                GameplayManager.lastThrowRejectedPosition = pinchPosition
+                Log.w(GameConfig.LOG_TAG, "Release rejected: ${GameplayManager.lastThrowRejection} at $pinchPosition")
+                grabbingRight = null
+                history.clear()
+                GameplayManager.spawnPlane(forceRespawn = true)
+                GameState.status = "请回到已扫描房间内再松手投掷"
+                return
+            }
+            val handVelocity = ThrowMotion.estimateVelocity(history.map { ThrowMotion.Sample(it.position, it.time) })
+            comp.velocity = ThrowMotion.launchVelocity(handVelocity, comp.planeType, GameState.throwForceMultiplier())
+            GameState.lastLaunchSpeed = comp.velocity.length()
+            if (BuildConfig.DEBUG) {
+                val firstTime = history.firstOrNull()?.time ?: handFrame.timeNs
+                val lastTime = history.lastOrNull()?.time ?: handFrame.timeNs
+                appendRelease(ReleaseDiagnostic(HandState.testInput, right, pinch, history.size,
+                    (lastTime - firstTime) / 1_000_000f, (handFrame.timeNs - lastTime) / 1_000_000f,
+                    handVelocity, comp.velocity, tx.position))
+            }
+            GameplayManager.lastThrowRejection = null
+            GameplayManager.lastThrowRejectedPosition = null
+            comp.isBeingHeld = false
+            comp.flightTime = 0f
+            grabbingRight = null
+            history.clear()
+            GameplayManager.onPlaneReleased(plane)
+            Log.d(GameConfig.LOG_TAG, "Release detected: launch=${comp.velocity} position=${tx.position}")
+        } else if (!fingersOpening) {
+            val frameTime = handFrame.timeNs
+            if (history.lastOrNull()?.time != frameTime) {
+                history.addLast(Sample(pinchPosition, frameTime))
+                while (history.size > 2 && frameTime - history.first().time > (GameConfig.VELOCITY_SAMPLE_WINDOW * 1_000_000_000L).toLong()) history.removeFirst()
+            }
+            // Preserve the grabbed point and keep paper level instead of copying raw palm roll/pitch.
+            heldYaw = yaw(rotation, heldYaw - gripYawOffset) + gripYawOffset
+            val target = Quat(Vector3.UP, heldYaw)
+            tx.quaternion = Quat.slerp(tx.quaternion, target, (1f - exp(-12f * context.deltaTime)).coerceIn(0f, 1f))
+            val targetPosition = pinchPosition + tx.quaternion.rotateVector(gripOffset)
+            val movement = targetPosition - tx.position
+            val follow = if (movement.length() >= 0.02f) 1f else
+                (1f-exp(-40f * context.deltaTime)).coerceIn(0f,1f)
+            tx.position += movement * follow
+        }
+    }
+}

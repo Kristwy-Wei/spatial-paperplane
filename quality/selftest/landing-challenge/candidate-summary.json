@@ -2,14 +2,14 @@
   "date": "2026-12-21",
   "sdkBom": "6.2.8",
   "device": "PB3310PGL7130014B",
-  "status": "built_hardware_validation_pending",
-  "debugSha256": "b8b0666a0877602f55e1fbb8f5cc71f52143991fd72a1368a3581fbbf99e8a38",
-  "releaseSha256": "480711015c1f2e72809377825b3084d1262ea51c72366e853a443850dc164363",
+  "status": "engineering_verified_human_recording_pending",
+  "debugSha256": "2746cfa087f71ab20943c0ff09b4e1b2d6f8781a0e27957eb0a55df7e4e2af9a",
+  "releaseSha256": "c6bdac8d5acd391fccf9b6abccb6f09f4bb7422df855166b5100e631ff88bf64",
   "sourceDigests": {
     "app/build.gradle.kts": "5bc34f9ccde6cc7c373b17736f2d995a419b21c1f6b585ad2cd45088f3d23c36",
-    "app/src/debug/AndroidManifest.xml": "821c8b3a9144eba720ca063bf26a9478dd0b1854980b63766197c787d475dc78",
-    "app/src/debug/java/com/example/spatialpaperplane/quality/BounceSelfChecks.kt": "4552f7e0ca4a4ebe65ac28058836b6161db39667b4dbd783cbdb3387c425f6ac",
-    "app/src/debug/java/com/example/spatialpaperplane/quality/SelfTestReceiver.kt": "040208448c44a31e16d8b274621a0faf8321be27296c8fadf942643a1736d747",
+    "app/src/debug/AndroidManifest.xml": "6c72c27ed03ec73406752d4e26b6cb4569042c58219aaa59a0912041ce73c2cf",
+    "app/src/debug/java/com/example/spatialpaperplane/quality/BounceSelfChecks.kt": "5b17c545514fa543213f81e70312fc2bf0f8136e2f7aa239894b8b0bf763f542",
+    "app/src/debug/java/com/example/spatialpaperplane/quality/SelfTestReceiver.kt": "a71064a9c1d86908025d9702eef556ea237cad2791277a98fd651b7ca3efe146",
     "app/src/debug/java/com/example/spatialpaperplane/quality/SoakSession.kt": "158b2a64e8c0da27ba76c7c264abf15a3833dcc9ed8cca7767dee9e6121f02b3",
     "app/src/internalScan/AndroidManifest.xml": "0a7b9b5aba5d07f764288b9e673b6a1dd2f32b34253fcdb1b5f1e49912e544a5",
     "app/src/main/AndroidManifest.xml": "9461e955babb85ab7cc2b7c305196f3b522183e69492e86ef301b9ba3e1d9ccc",
@@ -25,7 +25,7 @@
     "app/src/main/java/com/example/spatialpaperplane/ecs/entities/PaperPlaneFactory.kt": "ef0c7ad112fdf02c68a78b2d0e2c1a2db61b1c95a1008df8e1a2c8fd4e96528f",
     "app/src/main/java/com/example/spatialpaperplane/ecs/systems/BounceMotion.kt": "cc94d6a05a3de881a389c2677678b18fdf0b94dc29a83bc47dcc52951bdea106",
     "app/src/main/java/com/example/spatialpaperplane/ecs/systems/FlightSystem.kt": "de08e274730973f3f4f301b337bf040b2379d4520b14eea966ae79e09443073d",
-    "app/src/main/java/com/example/spatialpaperplane/ecs/systems/GameplayManager.kt": "c58518cd61eab8ba3ddad03b9d57ce165a3d7d4f7d534899c5ddb53ef25a1a30",
+    "app/src/main/java/com/example/spatialpaperplane/ecs/systems/GameplayManager.kt": "66dd54b7b52df7cf2ee735e612ed002cd819005887385b62db83dc70677c0107",
     "app/src/main/java/com/example/spatialpaperplane/ecs/systems/GlideMotion.kt": "09f81b40a2ae79c13e983900310aa0c7f6dbbabc3bc4c3cedb92c8cab22ccc19",
     "app/src/main/java/com/example/spatialpaperplane/ecs/systems/HandThrowSystem.kt": "16b688a4114c097d2ef8e509ff87ef01433df884dd5c8475582ebcb6dcf73fc9",
     "app/src/main/java/com/example/spatialpaperplane/ecs/systems/LandingChallenge.kt": "6cc58aee100b7b051572a2a4034bb963790c1eb4e2963b6ced35a3cb6777a90a",
@@ -51,24 +51,29 @@
     "build.gradle.kts": "f209b9adc57eda11229414b45615ba4988a7ad51f86763cee14255bb8908a05c",
     "gradle/libs.versions.toml": "4489a61de3acae6b40bbb1c9659294f3d35b0872eead33562198d639ce1d3d0d",
     "gradle.properties": "0c64dc4bd012fbcb1b99318d519ac007261fab30c2ad9d3f04d8ed4282e128e9",
-    "settings.gradle.kts": "5f4e2f5c64be0859afff9f983cacfd004e00cd8aee2f82fc41bb222a0d2a8270"
+    "settings.gradle.kts": "5f4e2f5c64be0859afff9f983cacfd004e00cd8aee2f82fc41bb222a0d2a8270",
+    "app/src/debug/java/com/example/spatialpaperplane/quality/SelfTestService.kt": "b825fe293e07e024a676ba7c4a45974f42c53256998ad81b947b1fe457dfcdb5"
   },
-  "compilationInputs": 46,
+  "compilationInputs": 47,
   "cleanBuildEquivalent": true,
   "regressionExpected": 144,
-  "regressionExecuted": false,
-  "releaseInstalled": false,
+  "regressionExecuted": true,
+  "releaseInstalled": true,
   "longSoak": "Deferred by user for this iteration",
   "qualification": {
     "lateSubmissionPermitted": true,
     "deadline": "2026-12-21 evening Asia/Shanghai"
   },
   "unverified": [
-    "Current hardware short regression and Release runtime",
     "Human grab/throw comfort and bounce appearance",
     "Human spatial audio and physical room alignment",
     "Current continuous human gameplay recording",
     "System saved-room archive binding",
-    "Formal VibeLab and competition submission"
-  ]
+    "Formal VibeLab and competition submission",
+    "Application FPS: no fresh app samples; Runtime90FPS is separate"
+  ],
+  "regressionPassed": 144,
+  "regressionRunId": 1797838613278,
+  "regressionPid": 32107,
+  "releaseRuntimeVerified": true
 }

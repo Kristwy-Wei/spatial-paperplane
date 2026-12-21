@@ -19,6 +19,7 @@ import com.pico.spatial.core.ecs.particle.ParticleColorType
 import com.pico.spatial.core.ecs.particle.ParticleEmissionLocation
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShape
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShapeType
+import com.pico.spatial.core.ecs.particle.ParticleIntVaryingProperty
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Vector3
@@ -86,6 +87,9 @@ object GameplayManager {
 
     fun audioIsPlaying(): Boolean = flightPlayer?.isPlaying() == true
     fun activeEffectCount(): Int = fxRoot.getChildrenCount()
+    fun activeBurstParticleCount(): Int = fxRoot.getChildren().sumOf {
+        it.components[ParticleComponent::class.java]?.mainBurstCount?.value ?: 0
+    }
 
     private fun stopFlightSound() {
         flightPlayer?.stop()
@@ -378,6 +382,12 @@ object GameplayManager {
         val pc = ParticleComponent()
         pc.maxParticleCount = if (bounceCount == 1) 36 else 64
         pc.isLoop = false    // single burst
+        pc.birthRate = 0f
+        pc.mainBurstCount = ParticleIntVaryingProperty(value = pc.maxParticleCount)
+        pc.mainBurstCycles = 1
+        pc.mainBurstProbability = 1f
+        pc.mainBurstStartTime = 0f
+        pc.mainBurstTime = 0.1f
         pc.isEmitting = true
         pc.lifetime = 0.5f
         pc.startSize = if (bounceCount == 1) 0.025f else 0.04f

@@ -23,8 +23,8 @@
 
 官网要求先提交 VibeLab，再在大赛页面确认；表单还需填写联系电话、作品名称、GitHub 仓库链接和 VibeLab 提交状态。正式规则要求可安装包、GitHub 源码及准确 Commit ID、构建／操作说明、作品介绍与展示材料；30 分钟无崩溃、卡死及数据丢失是准入要求。
 
-- 当前候选包：internalScan Release，版本 1.0，`artifacts/competition-demo/paperplane-ricochet-candidate-release-1.0.apk`。Debug/Release 已可构建，当前 144 项短回归及 Release 实机验证等待原指定真机恢复。本轮按用户要求暂不进行 30 分钟长稳；旧版本长稳不覆盖新增反弹。
-- 代码：本地仓库 spatial-paperplane；公开仓库 https://github.com/Kristwy-Wei/spatial-paperplane 已创建并推送，草稿 PR #1 可审阅，上一版公开源码为 `240cd3e384ed347766288163111ee4a7c307e5fe`；当前候选以草稿 PR HEAD 为准，正式提交使用 `git rev-parse HEAD` 取得准确 Commit ID。
+- 当前候选包：internalScan Release，版本 1.0，`artifacts/competition-demo/paperplane-ricochet-candidate-release-1.0.apk`。当前144项真机短回归、Release启动/商店/重启存档显示和运行时审计已通过。本轮按用户要求暂不进行 30 分钟长稳；旧版本长稳不覆盖新增反弹。
+- 代码：本地仓库 spatial-paperplane；公开仓库 https://github.com/Kristwy-Wei/spatial-paperplane 已创建并推送，草稿 PR #1 可审阅，当前工程版源码以草稿PR当前HEAD为准；正式提交用 `git rev-parse HEAD` 取得准确Commit ID，源码归档的47项构建输入与验证包一致。
 - 图标：规则要求 1024×1024 JPEG，不超过 4 MB；已从现有应用图标生成 1024×1024 JPEG，图案与应用身份保持一致。
 - 图片：已准备 2560×1440 横版海报、4 张同尺寸详情图及 1024×1024 方形海报，均为 JPEG 且小于 5 MB。4 张详情图已刷新为三步引导、七级挑战、当前 Release 原生商店与当前生产界面相同的真实房间/HUD截图。说明图与真机画面分别标注，展示副本中的旁人面部已模糊处理。
 - 视频：官方规则可选，当前没有同版本连续真人实录，也未将合成关节测试当作真人演示视频。
@@ -37,7 +37,7 @@
 
 自动启动 RoomCapture 及取消返回门禁已在 PB3310PGL7130014B 上验证。此前系统页面显示“已找到你的房间”，但用户当时确认该房间未完成标定；因此系统存在旧数据、实时 Mesh 数量均不能当作当前房间已完成的证据。
 
-当前 SDK 6.2.8 使用 MeshTrackingManager 的当前追踪集合，未接入系统 Scene Capture 存档查询。完成状态由玩家确认，不能描述为系统自动存档检测。上一版加入三步投掷提示、七级短距离挑战与奖励，完成 115 项短回归及独立玩法长稳。当前反弹和金色落点候选不能复用那些结果；需要恢复原真机后运行 144 项短回归和 Release 实机验证。
+当前 SDK 6.2.8 使用 MeshTrackingManager 的当前追踪集合，未接入系统 Scene Capture 存档查询。完成状态由玩家确认，不能描述为系统自动存档检测。上一版加入三步投掷提示、七级短距离挑战与奖励，完成 115 项短回归及独立玩法长稳。当前反弹和金色落点工程版另行通过144项短回归和Release实机验证。
 
 ## 现场演示顺序（约 3 分钟）
 
@@ -52,6 +52,6 @@
 
 ## 验证边界
 
-当前反弹候选完成构建和源码审计，实机短回归、Release 运行时检查、真人自然投掷、反弹观感、空间听感与物理走动对齐仍待完成。上一版的 115 项和长稳结果保留为历史证据。当前系统 Scene Capture 存档绑定仍未接通，使用明确的本房间标定确认与实际 Mesh 读取。
+当前反弹工程版完成构建、144项真机短回归、Release启动/商店/重启存档显示和运行时审计；真人自然投掷、反弹观感、空间听感与物理走动对齐仍待完成。上一版的 115 项和长稳结果保留为历史证据。当前系统 Scene Capture 存档绑定仍未接通，使用明确的本房间标定确认与实际 Mesh 读取。
 
 用户已确认补交许可及今晚截止；VibeLab 与大赛表单的正式提交仍未执行。准确的候选源码 Commit ID 与公开仓库状态以当前交付记录为准。

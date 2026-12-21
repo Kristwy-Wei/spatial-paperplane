@@ -1,6 +1,6 @@
 # Spatial Paper Plane · 纸飞机空间飞行
 
-当前候选加入真实家具反弹和金色落点：墙面、家具边缘最多反弹两次，平整表面负责落地；反弹后命中落点有额外奖励。抓取使用稳定的掌心参考点，松手后的飞行由实际手速、重力、升力和阻力决定。Debug/Release 已可构建；原指定真机暂时断开，本候选的 144 项短回归、Release 实机检查和真人体验仍待完成。本轮按用户要求暂不运行 30 分钟长稳。历史 115 项及长稳结果不覆盖这些新变化，详见 [自测证据](quality/selftest/REPORT.md)。
+当前工程版加入真实家具反弹和金色落点。最终 Debug 在指定真机通过 **144/144** 短回归；Release 已安装并通过启动、原生商店打开/返回、进程重启、存档显示和运行时审计。独立干净 Debug/Release 构建的运行内容一致，完整交付校验通过。真人投掷手感、动效观感、空间听感和物理走动对齐仍需同版本连续实录。本轮按用户要求暂不运行 30 分钟长稳，历史长稳不覆盖新增反弹，详见 [自测证据](quality/selftest/REPORT.md)。
 
 用手捏住纸飞机，在自己扫描过的真实房间里投掷。家具和墙面是障碍物；每次有效飞行都有路程记录和金币结算，再换飞机或升级。
 
@@ -52,17 +52,24 @@ adb -s PB3310PGL7130014B shell am broadcast \
 adb -s PB3310PGL7130014B shell run-as com.example.spatialpaperplane cat files/selftest.json
 ```
 
-须检查 `complete=true`、本次 `runId/pid` 与每项 `passed`，不能复用旧报告。历史固定几何候选曾通过 67/67；该结果没有覆盖后来发现的入口问题。当前候选包含 144 项短回归，尚待指定真机恢复后运行。历史 115 项结果只属于上一版。检查包括两只手、三款飞机、真实 Mesh 撞击／重生、飞行路程／边界结算、空间音效、升级、跟踪丢失、扫描范围外释放取消、头部位置／朝向变化时保持世界坐标，以及另一只手不得释放抓取。新增覆盖凹形缺口、网格变换重复性、运行时 ID 匹配、贴着家具松手、暂停特效清理、音频重新加载和房间数据重启。自测不替代真人手势自然度、佩戴舒适度和物理走动后的房间对齐验收。当前候选包为 `artifacts/competition-demo/paperplane-ricochet-candidate-release-1.0.apk`，尚未完成本候选的实机验收。
-
-当前反弹候选的静态校验（APK、源码、干净构建和源码审计；不代表实机通过）：
+当系统将 Spatial 进程的调试广播挂起时，使用 Debug 专属服务启动同一套检查：
 
 ```bash
-python3 quality/selftest/validate_room_challenges.py --candidate ricochet --static-only \
+pico-cli shell --device PB3310PGL7130014B -- am startservice \
+  -n com.example.spatialpaperplane/.quality.SelfTestService --es command run
+```
+
+调试服务不改变游戏窗口，Release 不包含该服务。须检查 `complete=true`、本次 `runId/pid` 与每项 `passed`，不能复用旧报告。历史固定几何候选曾通过 67/67；该结果没有覆盖后来发现的入口问题。当前工程版 144 项短回归已通过，使用 Debug 专属服务启动；历史 115 项结果只属于上一版。检查包括两只手、三款飞机、真实 Mesh 撞击／重生、飞行路程／边界结算、空间音效、升级、跟踪丢失、扫描范围外释放取消、头部位置／朝向变化时保持世界坐标，以及另一只手不得释放抓取。新增覆盖凹形缺口、网格变换重复性、运行时 ID 匹配、贴着家具松手、暂停特效清理、音频重新加载和房间数据重启。自测不替代真人手势自然度、佩戴舒适度和物理走动后的房间对齐验收。当前候选包为 `artifacts/competition-demo/paperplane-ricochet-candidate-release-1.0.apk`，已完成本轮工程验收；真人体验单独记录。
+
+当前反弹工程版的交付校验（APK、源码、144 项回归、干净构建、Release 和审计）：
+
+```bash
+python3 quality/selftest/validate_room_challenges.py --candidate ricochet \
   --debug artifacts/competition-demo/paperplane-ricochet-candidate-debug-1.0.apk \
   --release artifacts/competition-demo/paperplane-ricochet-candidate-release-1.0.apk
 ```
 
-去掉 `--static-only` 后，校验必须有本候选 144 项真机结果和当前 Release 验收。
+该命令要求当前 144 项真机结果与 Release 验收，已经通过；`--static-only` 仅校验构建材料。
 
 上一版的证据校验只核对上一版 APK、源码、115 项回归及长稳；下面的历史命令不用于当前反弹候选：
 

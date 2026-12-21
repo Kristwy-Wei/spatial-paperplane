@@ -1,5 +1,6 @@
 {
   "debugReceiverAbsentFromDex": true,
   "soakHarnessAbsentFromDex": true,
-  "bounceHarnessAbsentFromDex": true
+  "bounceHarnessAbsentFromDex": true,
+  "debugServiceAbsentFromDex": true
 }

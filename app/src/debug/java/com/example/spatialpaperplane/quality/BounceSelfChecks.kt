@@ -11,11 +11,13 @@ import com.pico.spatial.core.ecs.resource.ShapeResource
 import com.pico.spatial.core.ecs.simulation.CollisionCastHitMode
 import com.pico.spatial.core.ecs.simulation.CollisionGroup
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.core.math.Quat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.atan2
 
 /** 17 checks: reflection rules, reward rules, and a real-room swept-contact flight. */
 internal object BounceSelfChecks {
@@ -74,13 +76,19 @@ internal object BounceSelfChecks {
                 (0 until 16).mapNotNull { i ->
                     val angle = i * Math.PI.toFloat() / 8f
                     val dir = Vector3(cos(angle), 0f, sin(angle))
+                    val heading = Quat(Vector3.UP, atan2(-dir.x, -dir.z))
                     val start = tx.position + Vector3(0f, elevation, 0f)
                     if (!MeshScanManager.contains(start, root)) return@mapNotNull null
-                    val hit = root.scene!!.convexCast(shape, start, tx.quaternion, dir, 1.6f,
+                    val hit = root.scene!!.convexCast(shape, start, heading, dir, 1.6f,
                         CollisionCastHitMode.NEAREST, CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), root)
                         .results.firstOrNull() ?: return@mapNotNull null
                     if (!MeshScanManager.isRoomMesh(hit.entity) || hit.distance !in 0.35f..1.5f ||
                         abs(hit.normal.y) >= 0.65f || Vector3.dot(dir, hit.normal) > -0.2f) return@mapNotNull null
+                    // A nearby wall is not sufficient: the fixture must approach it through
+                    // real covered geometry rather than stop at a room gap before contact.
+                    if (!(0..20).all { step -> MeshScanManager.contains(
+                            start + dir * ((hit.distance + 0.05f) * step / 20f), root)
+                        }) return@mapNotNull null
                     Triple(start, dir, hit)
                 }
             }.minByOrNull { it.third.distance }
@@ -92,6 +100,7 @@ internal object BounceSelfChecks {
             return
         }
         tx.position = fixture.first
+        tx.quaternion = Quat(Vector3.UP, atan2(-fixture.second.x, -fixture.second.z))
         comp.isBeingHeld = false
         comp.velocity = fixture.second * 4.5f
         GameState.lastLaunchSpeed = 4.5f
@@ -99,12 +108,15 @@ internal object BounceSelfChecks {
         GameplayManager.onPlaneReleased(plane)
         withTimeoutOrNull(1800) { while (comp.bounceCount == 0 && !comp.hasHitMesh) delay(5) }
         record("real-ecs-wall-reflects", comp.bounceCount > 0,
-            "mesh=${fixture.third.entity.getName()} normal=${comp.lastBounceNormal} count=${comp.bounceCount}")
+            "mesh=${fixture.third.entity.getName()} normal=${comp.lastBounceNormal} count=${comp.bounceCount}; " +
+                "start=${fixture.first} target=${fixture.third.position} travel=${fixture.third.distance}")
         record("real-bounce-continues-without-settlement", !comp.hasHitMesh && !comp.isBeingHeld &&
             GameState.coins == before, "velocity=${comp.velocity} coins=$before->${GameState.coins}")
         record("real-bounce-has-spatial-effect", GameplayManager.activeEffectCount() > 0 &&
+            GameplayManager.activeBurstParticleCount() >= 36 &&
             GameplayManager.lastHitAudioValid && GameplayManager.audioIsPlaying(),
-            "effects=${GameplayManager.activeEffectCount()} hitAudio=${GameplayManager.lastHitAudioValid}")
+            "effects=${GameplayManager.activeEffectCount()} burstParticles=${GameplayManager.activeBurstParticleCount()} " +
+                "hitAudio=${GameplayManager.lastHitAudioValid}")
         withTimeoutOrNull(9000) { while (!comp.hasHitMesh) delay(10) }
         val settled = GameState.coins
         GameplayManager.onMeshHit(plane, tx.position)

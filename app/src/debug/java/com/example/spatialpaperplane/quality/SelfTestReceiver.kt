@@ -29,6 +29,10 @@ import org.json.JSONObject
 class SelfTestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
+        execute(context, intent) { pending.finish() }
+    }
+
+    internal fun execute(context: Context, intent: Intent, onComplete: () -> Unit) {
         CoroutineScope(Dispatchers.Main).launch {
             try {
                 val command = intent.getStringExtra("command") ?: "snapshot"
@@ -196,7 +200,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 context.filesDir.resolve("selftest-error.txt").writeText(e.stackTraceToString())
                 Log.e(TAG, "Selftest failed", e)
-            } finally { pending.finish() }
+            } finally { onComplete() }
         }
     }
 
@@ -930,11 +934,18 @@ class SelfTestReceiver : BroadcastReceiver() {
             check(MeshScanManager.isRoomMesh(contact.entity))
             val contactGrip = contact.position + Vector3(0f,
                 com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory.collisionSize(PlaneType.CLASSIC).y * 0.5f - 0.005f, 0f)
+            // Carry the hand continuously; teleporting to the surface correctly triggers
+            // the discontinuous-tracking guard rather than a physical contact release.
+            repeat(20) { i ->
+                SyntheticHands.feedHand(touchingStart + (contactGrip - touchingStart) * ((i + 1) / 20f), true, true)
+                delay(16)
+            }
             repeat(4) { SyntheticHands.feedHand(contactGrip, true, true); delay(16) }
             SyntheticHands.feedHand(contactGrip, false, true)
-            withTimeout(1000) { while (!touchingComp.hasHitMesh) delay(10) }
-            record("held-contact-release-stops-at-mesh", touchingComp.endReason == FlightEnd.MESH_HIT,
-                "${contact.entity.getName()} ${GameState.lastResult}")
+            val contactSettled = withTimeoutOrNull(1000) { while (!touchingComp.hasHitMesh) delay(10); true } == true
+            record("held-contact-release-stops-at-mesh", contactSettled && touchingComp.endReason == FlightEnd.MESH_HIT,
+                "${contact.entity.getName()} ${GameState.lastResult}; rejection=${GameplayManager.lastThrowRejection}; " +
+                    "samePlane=${GameplayManager.getCurrentPlane() === touching}; held=${touchingComp.isBeingHeld}")
             record("hit-audio-emits-at-real-contact", GameplayManager.lastHitAudioValid &&
                 GameplayManager.lastHitAudioPosition?.let { (it - contact.position).length() < 0.15f } == true,
                 "native hit emitter=${GameplayManager.lastHitAudioPosition} contact=${contact.position}")

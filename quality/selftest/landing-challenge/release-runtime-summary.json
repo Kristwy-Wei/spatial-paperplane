@@ -1,0 +1,10 @@
+{
+  "installedSha256": "c6bdac8d5acd391fccf9b6abccb6f09f4bb7422df855166b5100e631ff88bf64",
+  "launchSucceeded": true,
+  "initialPid": 1014,
+  "restartedPid": 4060,
+  "menusRestored": true,
+  "restartSucceeded": true,
+  "nativeProgressEqual": true,
+  "scope": "Release startup, native shop open/return, process restart and displayed native progress; exact private preferences restored in Debug, Release file access unavailable"
+}

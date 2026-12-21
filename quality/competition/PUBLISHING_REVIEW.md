@@ -1,8 +1,8 @@
 # 当前本地发布材料核验
 
-当前反弹候选 Debug/Release 已构建，源码 A11Y 审计通过；原指定真机断开，144 项短回归和 Release 实机验收仍待完成。用户要求本轮暂不运行 30 分钟长稳，上一版的长稳不覆盖新增反弹。
+当前反弹工程版144项短回归、Release启动/原生商店返回/重启存档显示及运行时审计已通过；Debug/Release独立干净构建一致。当前Release已经安装到指定真机。用户要求本轮暂不运行30分钟长稳，旧版长稳不覆盖新增反弹。真人投掷、动效观感、空间听感与物理对齐仍待同版本连续实录。
 
-GitHub 仓库为 https://github.com/Kristwy-Wei/spatial-paperplane ，草稿 PR 为 https://github.com/Kristwy-Wei/spatial-paperplane/pull/1 。上一版公开源码 Commit ID 为 `240cd3e384ed347766288163111ee4a7c307e5fe`，上一版 43 项构建输入已回读验证；当前候选有 46 项构建输入，实机仍待验证；本地 vibelab.yaml 已填写实际仓库地址、public 可见性与现有图标转换出的 JPEG。
+GitHub 仓库为 https://github.com/Kristwy-Wei/spatial-paperplane ，草稿 PR 为 https://github.com/Kristwy-Wei/spatial-paperplane/pull/1 。当前工程版以草稿PR当前HEAD为准，源码归档47项构建输入与验证包一致；本地 vibelab.yaml 已填写实际仓库地址、public 可见性与现有图标转换出的 JPEG。
 
 | 文件 | 用途 | 格式与尺寸 |
 | --- | --- | --- |

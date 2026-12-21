@@ -1,10 +1,44 @@
+# >>> pico-cli managed: do not edit >>>
+/.trae/skills/pico-spatial-app-designer/
+/.trae/skills/porting-android-app/
+/.trae/skills/scene-inspector/
+/.trae/skills/spatial-accessibility/
+/.trae/skills/spatial-app-dev-workflow/
+/.trae/skills/spatial-app-onboarding/
+/.trae/skills/spatial-app-performance-analysis/
+/.trae/skills/spatial-app-performance-workflow/
+/.trae/skills/spatial-bundle-scene-reader/
+/.trae/skills/spatial-design-to-app/
+/.trae/skills/spatial-editor/
+/.trae/skills/spatial-quality-review/
+/.trae/skills/spatial-sdk-guideline/
+/.trae/skills/spatial-sdk-scene-builder/
+/.trae/skills/spatial-sdk-update/
+/.trae/skills/spatialml-debugging/
+/.trae/skills/spatialml/
+/.trae/skills/threejs-to-spatial/
+/PICO-SPATIAL-AGENTIC-TOOLS.AGENTS.md
+/.pico-env.json
+/.pico/
+/.pico-setup-resources.*.tmp/
+# <<< pico-cli managed <<<
+
+# Local Android build and machine state
 .gradle/
 **/build/
 local.properties
 *.jks
 *.keystore
-.pico/
-.trae/
+quality/selftest/*.log
+quality/selftest/competition.html
+quality/selftest/doctor.json
+quality/selftest/accessibility-*.json
+artifacts/
 .vibelab/
+
+# Local Vibe Lab publishing inputs
 /assets/
-/artifacts/
+/.vibelab/
+
+# Project-local skill state
+.trae/

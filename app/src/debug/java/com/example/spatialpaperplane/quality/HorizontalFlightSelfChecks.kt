@@ -38,7 +38,7 @@ internal object HorizontalFlightSelfChecks {
             val coinsBefore = GameState.coins
             repeat(7) { i -> SyntheticHands.feedHand(start + horizontalDirection * (i * 0.018f), true, true); delay(16) }
             SyntheticHands.feedHand(start + horizontalDirection * 0.126f, false, true)
-            delay(20)
+            withTimeoutOrNull(1000) { while (comp.isBeingHeld && GameplayManager.getCurrentPlane() === plane) delay(5) }
             record("${type.name}-spatial-flight-audio", GameplayManager.audioIsPlaying(), snapshot())
             if (type == PlaneType.CLASSIC) {
                 val emitter = plane.components[com.pico.spatial.core.ecs.ObjectAudioComponent::class.java]

@@ -29,8 +29,8 @@ internal object GlideMotion {
             projected / projected.length()
         } else Vector3(-v.x * v.y / (horizontal * speed), horizontal / speed,
             -v.z * v.y / (horizontal * speed))
-        val support = (0.84f + type.glideLift * 0.18f + 0.03f * (glideBonus - 1f)).coerceAtMost(0.98f)
-        val lift = ((1.1f + type.glideLift * 1.2f) * glideBonus * speed * speed).coerceAtMost(9.81f * support)
+        val support = (0.90f + type.glideLift * 0.11f + 0.03f * (glideBonus - 1f)).coerceAtMost(0.985f)
+        val lift = ((2.7f + type.glideLift * 1.6f) * glideBonus * speed * speed).coerceAtMost(9.81f * support)
         return gravity + drag + liftDirection * lift
     }
 

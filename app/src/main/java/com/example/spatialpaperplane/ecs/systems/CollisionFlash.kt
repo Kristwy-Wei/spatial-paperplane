@@ -10,8 +10,9 @@ import kotlin.math.sin
 /** Contact-bound flash and expanding ring. These visuals never participate in physics. */
 internal object CollisionFlash {
     private data class Flash(val parent: Entity, val star: Entity, val ring: Entity,
-        val starMaterial: PhysicallyBasedMaterial, val ringMaterial: PhysicallyBasedMaterial, var age: Float = 0f)
-    private val flashes = HashMap<Entity, Flash>()
+        val starMaterial: PhysicallyBasedMaterial, val ringMaterial: PhysicallyBasedMaterial,
+        val radius: Float, val combo: Int, var age: Float = 0f)
+    private val flashes = LinkedHashMap<Entity, Flash>()
     private var starMesh: MeshResource? = null
     private var ringMesh: MeshResource? = null
 
@@ -56,26 +57,28 @@ internal object CollisionFlash {
         setRoughness(1f)
     }
 
-    fun spawn(parent: Entity) {
+    fun spawn(parent: Entity, combo: Int, distance: Float) {
+        remove(parent)
+        if (flashes.size >= 6) remove(flashes.keys.first())
         val starMaterial = material()
         val ringMaterial = material()
         val star = ModelEntity(mesh(false), starMaterial).apply { setName("ImpactFlash"); parent.addChild(this) }
         val ring = ModelEntity(mesh(true), ringMaterial).apply { setName("ImpactShockRing"); parent.addChild(this) }
-        flashes[parent] = Flash(parent, star, ring, starMaterial, ringMaterial)
+        flashes[parent] = Flash(parent, star, ring, starMaterial, ringMaterial, ImpactFeedback.radius(distance, combo), combo)
         paint(flashes.getValue(parent))
     }
 
     private fun paint(f: Flash) {
-        val t = (f.age / 0.6f).coerceIn(0f, 1f)
-        val starAlpha = (1f - (f.age - 0.06f).coerceAtLeast(0f) / 0.20f).coerceIn(0f, 1f)
-        val starRadius = 0.08f + 0.18f * (f.age / 0.10f).coerceIn(0f, 1f)
-        val radius = 0.05f + 0.42f * (1f - (1f - t) * (1f - t) * (1f - t))
+        val t = (f.age / 0.65f).coerceIn(0f, 1f)
+        val starAlpha = (1f - (f.age - 0.10f).coerceAtLeast(0f) / 0.30f).coerceIn(0f, 1f)
+        val starRadius = f.radius * (0.38f + 0.32f * (f.age / 0.10f).coerceIn(0f, 1f))
+        val radius = f.radius * (0.3f + 0.7f * (1f - (1f - t) * (1f - t) * (1f - t)))
         f.star.components[TransformComponent::class.java]?.scaleVector = Vector3(starRadius, starRadius, starRadius)
         f.ring.components[TransformComponent::class.java]?.scaleVector = Vector3(radius, radius, radius)
-        f.starMaterial.setBaseColor(Color4(1f, 0.98f, 0.52f, starAlpha))
-        f.starMaterial.setEmissiveColor(Color4(starAlpha, starAlpha * 0.8f, starAlpha * 0.2f, 1f))
-        f.ringMaterial.setBaseColor(Color4(1f, 0.42f, 0.03f, 1f - t))
-        f.ringMaterial.setEmissiveColor(Color4(1f - t, (1f - t) * 0.28f, (1f - t) * 0.04f, 1f))
+        f.starMaterial.setBaseColor(ImpactFeedback.color(f.combo, starAlpha))
+        f.starMaterial.setEmissiveColor(ImpactFeedback.color(f.combo, starAlpha))
+        f.ringMaterial.setBaseColor(ImpactFeedback.color(f.combo, (1f - t) * 0.8f))
+        f.ringMaterial.setEmissiveColor(ImpactFeedback.color(f.combo, 1f - t))
     }
 
     fun update(dt: Float) {

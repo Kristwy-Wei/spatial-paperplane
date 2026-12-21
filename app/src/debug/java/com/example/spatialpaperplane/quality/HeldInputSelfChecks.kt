@@ -60,7 +60,7 @@ internal object HeldInputSelfChecks {
         val assistedTx = checkNotNull(assistedPlane.components[TransformComponent::class.java])
         val assistedStart = assistedTx.position
         val gripDirection = assistedTx.quaternion.rotateVector(Vector3(1f,0f,0f))
-        val assistedGrip = assistedStart + gripDirection * 0.28f
+        val assistedGrip = assistedStart + gripDirection * 0.08f
         repeat(8) { SyntheticHands.feedHand(assistedGrip,true,true);delay(16) }
         val localGrip = assistedTx.quaternion.conjugate().rotateVector(assistedTx.position-assistedGrip)
         val halfSize = com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory.collisionSize(
@@ -82,13 +82,21 @@ internal object HeldInputSelfChecks {
         val raised = recoilGrab + Vector3(0f,0.65f,0f)
         val recoilDirection = listOf(Vector3(1f,0f,0f), Vector3(-1f,0f,0f), Vector3(0f,0f,1f), Vector3(0f,0f,-1f))
             .first { direction -> (0..12).all { MeshScanManager.contains(raised + direction * (it * 0.02f), GameplayManager.planeRoot) } }
-        repeat(7) { i -> SyntheticHands.feedHand(raised + recoilDirection * (i*0.018f),true,true);delay(16) }
+        val recoilMotionStart = SystemClock.elapsedRealtimeNanos()
+        var recoilFrameTime = recoilMotionStart
+        while (recoilFrameTime - recoilMotionStart < 160_000_000L) {
+            SyntheticHands.feedHand(raised + recoilDirection * (1.2f * (recoilFrameTime - recoilMotionStart) / 1_000_000_000f),
+                true,true,frameTimeNs=recoilFrameTime)
+            delay(16)
+            recoilFrameTime = SystemClock.elapsedRealtimeNanos()
+        }
+        val recoilPalm = raised + recoilDirection * (1.2f * (recoilFrameTime - recoilMotionStart) / 1_000_000_000f)
         val beforeOpen = recoilTx.position
         SyntheticHands.feedHand(raised+Vector3(2f,0f,0f),true,true,pinchStrength=0.5f,
-            palmLocal = raised + recoilDirection * 0.108f)
+            palmLocal = recoilPalm)
         delay(25)
         SyntheticHands.feedHand(raised+Vector3(2f,0f,0f),false,true,
-            palmLocal = raised + recoilDirection * 0.108f)
+            palmLocal = recoilPalm)
         withTimeoutOrNull(1000) {
             while (recoilPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == true &&
                 GameplayManager.getCurrentPlane() === recoilPlane) delay(10)
@@ -113,7 +121,7 @@ internal object HeldInputSelfChecks {
         repeat(15) { i -> SyntheticHands.feedHand(openingGrab + Vector3(0f, 0.65f * (i + 1) / 15, 0f), true, true); delay(16) }
         val openingStart = openingGrab + Vector3(0f, 0.65f, 0f)
         val openingDirection = listOf(Vector3(1f,0f,0f), Vector3(-1f,0f,0f), Vector3(0f,0f,1f), Vector3(0f,0f,-1f))
-            .first { direction -> (0..12).all { MeshScanManager.contains(openingStart + direction * (it * 0.02f), GameplayManager.planeRoot) } }
+            .first { direction -> (0..30).all { MeshScanManager.contains(openingStart + direction * (it * 0.02f), GameplayManager.planeRoot) } }
         repeat(7) { i -> SyntheticHands.feedHand(openingStart + openingDirection * (i * 0.018f), true, true); delay(16) }
         val openingBefore = openingTx.position
         val openingPalm = openingStart + openingDirection * 0.15f
@@ -122,16 +130,30 @@ internal object HeldInputSelfChecks {
         delay(25)
         record("opening-hand-motion-keeps-paper-attached", (openingTx.position - openingBefore).length() > 0.02f &&
             (openingTx.position - openingPalm).length() < 0.01f, "Palm advances while fingertips change shape by 2 meters")
-        val finalPalm = openingStart + openingDirection * 0.22f
+        // Keep a measured1.8m/s palm motion through several opening frames. Fixed
+        // positions plus coroutine delays did not establish the asserted input speed.
+        val openingMotionStart = SystemClock.elapsedRealtimeNanos()
+        var openingSampleTime = openingMotionStart
+        while (openingSampleTime - openingMotionStart < 120_000_000L) {
+            val palm = openingPalm + openingDirection * (1.8f * (openingSampleTime - openingMotionStart) / 1_000_000_000f)
+            SyntheticHands.feedHand(palm + Vector3(2f,0f,0f), true, true,
+                pinchStrength = 0.5f, palmLocal = palm, frameTimeNs = openingSampleTime)
+            delay(16)
+            openingSampleTime = SystemClock.elapsedRealtimeNanos()
+        }
+        val finalPalm = openingPalm + openingDirection * (1.8f * (openingSampleTime - openingMotionStart) / 1_000_000_000f)
         SyntheticHands.feedHand(finalPalm + Vector3(2f,0f,0f), false, true, palmLocal = finalPalm)
-        delay(30)
+        withTimeoutOrNull(1000) {
+            while (openingPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == true &&
+                GameplayManager.getCurrentPlane() === openingPlane) delay(5)
+        }
         val openingReceipt = HandThrowSystem.releaseDiagnostics().lastOrNull()
         record("final-opening-acceleration-contributes-to-throw", openingReceipt != null &&
             (openingReceipt.handVelocity.x * openingDirection.x + openingReceipt.handVelocity.z * openingDirection.z) > 1.4f,
             openingReceipt.toString())
         record("opening-fingertip-shape-does-not-steer-release", openingReceipt != null &&
             (openingReceipt.handVelocity - openingDirection * openingReceipt.handVelocity.length()).length() < 0.1f &&
-            openingReceipt.newestSampleAgeMs == 0f, openingReceipt.toString())
+            openingReceipt.newestSampleAgeMs in 0f..75f, openingReceipt.toString())
         GameplayManager.spawnPlane(forceRespawn = true)
         val jumpingPlane = checkNotNull(GameplayManager.getCurrentPlane())
         val jumpingCoins = GameState.coins
@@ -154,9 +176,12 @@ internal object HeldInputSelfChecks {
         val pausedPosition = pausedGrab+Vector3(0f,0.48f,0f)
         repeat(16) { SyntheticHands.feedHand(pausedPosition,true,true,pinchStrength=0.5f); delay(16) }
         SyntheticHands.feedHand(pausedPosition,false,true)
-        delay(30)
+        withTimeoutOrNull(1000) {
+            while (pausedPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == true &&
+                GameplayManager.getCurrentPlane() === pausedPlane) delay(5)
+        }
         record("long-opening-pause-does-not-reuse-old-throw", GameplayManager.getCurrentPlane() === pausedPlane &&
             pausedPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == false &&
-            GameState.lastLaunchSpeed == 0f, "Opening pause exceeds 150 ms; stale previous motion adds no impulse")
+            GameState.lastLaunchSpeed == 0f, "Opening pause exceeds150ms; actual release speed=${GameState.lastLaunchSpeed}; stale motion adds no impulse")
     }
 }

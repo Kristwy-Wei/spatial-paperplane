@@ -23,12 +23,12 @@ internal object ScoreCoverageSelfChecks {
         val goalBefore = GameState.coins
         GameState.recordFlight(0.5f,1)
         record("room-challenge-awards-short-first-target", GameState.challengeIndex == 1 &&
-            GameState.lastChallengeCompleted && GameState.coins == goalBefore+4 &&
-            GameState.challengeTarget() == 1f, "0.5 m: base 1 + challenge 3; next target 1 m")
+            GameState.lastChallengeCompleted && GameState.coins == goalBefore+5 &&
+            GameState.challengeTarget() == 1f, "0.5 m: base1 + distance1 + challenge3; next target 1 m")
         val repeatBefore = GameState.coins
         GameState.recordFlight(0.8f,1)
         record("room-challenge-cannot-farm-completed-target", GameState.challengeIndex == 1 &&
-            !GameState.lastChallengeCompleted && GameState.coins == repeatBefore+1, GameState.challengeIndex)
+            !GameState.lastChallengeCompleted && GameState.coins == repeatBefore+2, GameState.challengeIndex)
         GameState.recordFlight(5f,1)
         record("room-challenge-advances-one-target-per-flight", GameState.challengeIndex == 2 &&
             GameState.challengeTarget() == 1.5f, "Long throw advances one milestone, not all milestones")
@@ -36,7 +36,7 @@ internal object ScoreCoverageSelfChecks {
         val completedCoins = GameState.coins
         GameState.recordFlight(5f,1)
         record("completed-room-challenges-give-no-repeat-bonus", GameState.challengeTarget() == null &&
-            !GameState.lastChallengeCompleted && GameState.coins == completedCoins+6, GameState.challengeIndex)
+            !GameState.lastChallengeCompleted && GameState.coins == completedCoins+11, GameState.challengeIndex)
         GameState.currentPlane = PlaneType.CLASSIC
         GameState.totalDistance = 0f
         GameState.coins = 0; GameState.lifetimeCoins = 0

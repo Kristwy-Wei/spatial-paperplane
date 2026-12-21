@@ -88,13 +88,6 @@ object PaperPlaneFactory {
             "OrigamiDetails_${type.name}_${tier}_${side}").also { it.toGlobal(); detailMeshes[key]=it }
     }
 
-    private var foldLineMesh: MeshResource? = null
-    private fun foldLine(): MeshResource = foldLineMesh ?: MeshResource.createWithMeshModel(
-        MeshModel(listOf(Vector3(-0.006f,0.008f,-0.27f),Vector3(0.006f,0.008f,-0.27f),
-            Vector3(0f,0.057f,0.15f)),listOf(0,1,2)),
-        BoundingBox(Vector3(0f,0.03f,0f),Vector3(0.01f,0.03f,0.30f)),"GlowFoldLine"
-    ).also { it.toGlobal(); foldLineMesh=it }
-
     /** Animate the visual wing hinges; the measured throw and collision shape stay stable. */
     fun updateWings(plane: Entity, expanded: Boolean, dt: Float) {
         val comp = plane.components[PaperPlaneComponent::class.java] ?: return
@@ -126,15 +119,17 @@ object PaperPlaneFactory {
             }
             components.set(PaperPlaneComponent(planeType = type, visualTier = tier))
             GeneratedPlaneModels.attachTo(this, type)
+            val hingeHeight = getChildren().filter { it.getName() in listOf("PaperWingLeft", "PaperWingRight") }
+                .map { it.components[TransformComponent::class.java]?.position?.y ?: 0f }.average().toFloat()
             for (side in listOf(-1, 1)) {
                 val wing = getChildren().single { it.getName() == if (side < 0) "PaperWingLeft" else "PaperWingRight" }
                 detailMesh(type, tier, side)?.let { wing.addChild(ModelEntity(it, accentMaterial).apply { setName("WingtipFold") }) }
             }
             if (tier >= 3) detailMesh(type, tier)?.let { addChild(ModelEntity(it, accentMaterial).apply {
                 setName("AdvancedOrigamiFolds")
+                components[TransformComponent::class.java]?.position = Vector3(0f, hingeHeight, 0f)
             }) }
-            if(type != PlaneType.CLASSIC || tier >= 3) addChild(ModelEntity(foldLine(),accentMaterial).apply { setName("GlowFoldLine") })
-            if(type == PlaneType.CLASSIC && tier < 3) accentMaterial.close()
+            if(tier < 3) accentMaterial.close()
             updateWings(this, false, 0f)
             components.set(ObjectAudioComponent(volume = 0.7f, distanceAttenuationMode = DistanceAttenuationMode.FIXED, reverbVolume = 0.15f))
             components.set(

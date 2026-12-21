@@ -58,6 +58,9 @@ object HandState {
         val thumb = runCatching { hand.joint(HandJoint.Index.THUMB_TIP).position }.getOrNull() ?: return null
         val index = runCatching { hand.joint(HandJoint.Index.INDEX_TIP).position }.getOrNull() ?: return null
         val d = distance(thumb, index)
+        if (!d.isFinite()) return null
+        val palm = runCatching { hand.joint(HandJoint.Index.PALM).position }.getOrNull() ?: return null
+        if (d < 0.002f && distance(palm,thumb) < 0.01f) return null
         return when {
             d <= PINCH_CLOSED_M -> 1.0f
             d >= PINCH_OPEN_M   -> 0.0f

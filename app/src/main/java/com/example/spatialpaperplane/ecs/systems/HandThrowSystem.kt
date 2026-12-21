@@ -32,6 +32,13 @@ class HandThrowSystem : System() {
     private var fingersOpening = false
     private var gripInPalm = Vector3.ZERO
     private var previousGripPoint: Sample? = null
+    private var candidateRight: Boolean? = null
+    private var candidateStartNs = 0L
+    private var candidateFrameNs = 0L
+    private var candidateFrames = 0
+    private var openStartNs = 0L
+    private var openFrameNs = 0L
+    private var releaseSamples: List<Sample> = emptyList()
 
     data class HandDiagnostic(val frameAgeMs: Long, val right: Boolean?, val pinch: Float?,
         val distance: Float?, val handPosition: Vector3?, val planePosition: Vector3?,
@@ -79,9 +86,14 @@ class HandThrowSystem : System() {
             history.clear()
             fingersOpening = false
             previousGripPoint = null
+            candidateRight = null
+            candidateFrames = 0
+            openStartNs = 0L
         }
         val comp = plane.components[PaperPlaneComponent::class.java] ?: return
-        if (!comp.isBeingHeld || comp.hasHitMesh) return
+        if (comp.hasHitMesh) return
+        val wasFlying = !comp.isBeingHeld
+        val grabRadius = if(wasFlying) 0.08f else GameConfig.GRAB_RADIUS
         val handFrame = HandState.snapshot()
         val now = SystemClock.elapsedRealtimeNanos()
         val tx = plane.components[TransformComponent::class.java] ?: return
@@ -91,15 +103,16 @@ class HandThrowSystem : System() {
             null -> {
                 val candidates = listOfNotNull(handFrame.right, handFrame.left)
                 val eligible = candidates.filter { (HandState.pinchValue(it) ?: 0f) >= GameConfig.PINCH_GRAB_THRESHOLD &&
-                    (pinchPosition(it) - tx.position).length() < 0.35f }
+                    (pinchPosition(it) - tx.position).length() < grabRadius }
                 (eligible.ifEmpty { candidates }).minByOrNull { (pinchPosition(it) - tx.position).length() }
             }
         }
         if (hand == null || now - handFrame.timeNs > 500_000_000L) {
+            candidateRight = null; candidateFrames = 0; openStartNs = 0L
             diagnose(now, grabbingRight, null, null, tx.position, "tracking unavailable",handFrame.timeNs)
             GameState.handLabel = "未检测到手"
             GameState.pinching = false
-            if (grabbingRight == null && GameState.roomReady)
+            if (grabbingRight == null && GameState.roomReady && !wasFlying)
                 GameState.status = "伸出手，靠近身前纸飞机"
             if (grabbingRight != null && now - lastSeen > 500_000_000L) {
                 grabbingRight = null
@@ -112,7 +125,16 @@ class HandThrowSystem : System() {
         lastSeen = now
         val right = hand === handFrame.right
         GameState.handLabel = if (right) "右手已识别" else "左手已识别"
-        val pinch = HandState.pinchValue(hand) ?: return
+        val pinch = HandState.pinchValue(hand)
+        if (pinch == null) {
+            candidateRight = null; candidateFrames = 0; openStartNs = 0L
+            if (grabbingRight != null) {
+                grabbingRight = null; history.clear()
+                GameplayManager.spawnPlane(forceRespawn = true)
+                GameState.status = "手部数据无效，飞机已放回。请重新捏住"
+            }
+            return
+        }
         GameplayManager.lastPinchValue = pinch
         GameplayManager.lastPinching = pinch >= 0.5f
         GameState.pinching = GameplayManager.lastPinching
@@ -124,17 +146,32 @@ class HandThrowSystem : System() {
         val reason = when {
             grabbingRight != null -> "held"
             pinch < GameConfig.PINCH_GRAB_THRESHOLD -> "fingers open"
-            distance >= 0.35f -> "hand too far"
+            distance >= grabRadius -> "hand too far"
             !GameplayManager.canThrow() -> GameplayManager.describeThrowBlock()
             else -> "grab eligible"
         }
         diagnose(now, right, pinch, pinchPosition, tx.position, reason,handFrame.timeNs)
+        if (grabbingRight == null && reason != "grab eligible") {
+            candidateRight = null; candidateFrames = 0
+        }
         if (grabbingRight == null && reason == "grab eligible") {
+            if (candidateRight != right || handFrame.timeNs - candidateFrameNs > 120_000_000L) {
+                candidateRight = right; candidateStartNs = handFrame.timeNs
+                candidateFrameNs = 0L; candidateFrames = 0
+            }
+            if (candidateFrameNs != handFrame.timeNs) { candidateFrames++; candidateFrameNs = handFrame.timeNs }
+            val confirmation=if(wasFlying)40_000_000L else GameConfig.GRAB_CONFIRM_NS
+            if (candidateFrames < 3 || handFrame.timeNs - candidateStartNs < confirmation) {
+                if (!wasFlying) GameState.status = "手已靠近 · 轻捏住飞机"
+                return
+            }
             if (!MeshScanManager.freeze()) {
                 GameState.status = "房间数据仍在读取，稍后再捏住飞机"
                 return
             }
+            if (wasFlying && !GameplayManager.onPlaneCaught(plane)) return
             grabbingRight = right
+            candidateRight = null; candidateFrames = 0; openStartNs = 0L
             history.clear()
             fingersOpening = false
             gripInPalm = palm.rotation.conjugate().rotateVector(
@@ -149,13 +186,15 @@ class HandThrowSystem : System() {
                 offset.y.coerceIn(-halfSize.y,halfSize.y),offset.z.coerceIn(-halfSize.z,halfSize.z))
             tx.position = pinchPosition + tx.quaternion.rotateVector(gripOffset)
             GameplayManager.onPlaneGrabbed(plane)
+            if (wasFlying) GameState.status = "接住了 · 再甩手，继续接力飞行"
             Log.d(GameConfig.LOG_TAG, "Grab detected: right=$right position=$pinchPosition")
         }
         if (grabbingRight == null) {
+            if (wasFlying) return
             GameState.status = when {
-                GameplayManager.canThrow() && distance < 0.35f -> "手已靠近 · 拇指和食指轻捏"
+                GameplayManager.canThrow() && distance < GameConfig.GRAB_RADIUS -> "手已靠近 · 拇指和食指轻捏"
                 GameplayManager.canThrow() -> "把手靠近身前纸飞机"
-                distance >= 0.35f -> "把捏合的手靠近飞机"
+                distance >= GameConfig.GRAB_RADIUS -> "把捏合的手靠近飞机"
                 !GameState.roomCalibrationConfirmed -> "请先完成房间标定"
                 else -> "飞机位置尚未覆盖，请在更多里重新放置"
             }
@@ -194,7 +233,15 @@ class HandThrowSystem : System() {
             tx.quaternion = root.convertRotationFrom(palm.rotation * gripRotationInPalm, null)
             tx.position = gripPoint + tx.quaternion.rotateVector(gripOffset)
         }
+        if (pinch > GameConfig.PINCH_RELEASE_THRESHOLD) { openStartNs = 0L; releaseSamples = emptyList() }
         if (pinch <= GameConfig.PINCH_RELEASE_THRESHOLD) {
+            if (openStartNs == 0L) {
+                openStartNs = handFrame.timeNs; openFrameNs = handFrame.timeNs
+                releaseSamples = history.toList()
+                return
+            }
+            if (handFrame.timeNs == openFrameNs || handFrame.timeNs - openStartNs < GameConfig.RELEASE_CONFIRM_NS) return
+            openStartNs = 0L
             if (!coherent || !GameplayManager.canThrow() || !MeshScanManager.contains(gripPoint, root)) {
                 GameplayManager.lastThrowRejection = when {
                     !coherent -> "incoherent hand tracking"
@@ -210,16 +257,18 @@ class HandThrowSystem : System() {
                     "请回到已扫描房间内再松手投掷"
                 return
             }
-            val latestSample = history.lastOrNull()?.time
+            // Confirmation filters a false opening frame; release speed still belongs
+            // to the first opening, before the real hand brakes after letting go.
+            val latestSample = releaseSamples.lastOrNull()?.time
             val handVelocity = if (latestSample != null && handFrame.timeNs - latestSample <= 150_000_000L)
-                ThrowMotion.estimateVelocity(history.map { ThrowMotion.Sample(it.position, it.time) })
+                ThrowMotion.estimateVelocity(releaseSamples.map { ThrowMotion.Sample(it.position, it.time) })
             else Vector3.ZERO
             comp.velocity = ThrowMotion.launchVelocity(handVelocity, comp.planeType, GameState.throwForceMultiplier())
             GameState.lastLaunchSpeed = comp.velocity.length()
             if (BuildConfig.DEBUG) {
-                val firstTime = history.firstOrNull()?.time ?: handFrame.timeNs
-                val lastTime = history.lastOrNull()?.time ?: handFrame.timeNs
-                appendRelease(ReleaseDiagnostic(HandState.testInput, right, pinch, history.size,
+                val firstTime = releaseSamples.firstOrNull()?.time ?: handFrame.timeNs
+                val lastTime = releaseSamples.lastOrNull()?.time ?: handFrame.timeNs
+                appendRelease(ReleaseDiagnostic(HandState.testInput, right, pinch, releaseSamples.size,
                     (lastTime - firstTime) / 1_000_000f, (handFrame.timeNs - lastTime) / 1_000_000f,
                     handVelocity, comp.velocity, tx.position))
             }
@@ -229,6 +278,7 @@ class HandThrowSystem : System() {
             comp.flightTime = 0f
             grabbingRight = null
             history.clear()
+            releaseSamples = emptyList()
             GameplayManager.onPlaneReleased(plane)
             Log.d(GameConfig.LOG_TAG, "Release detected: launch=${comp.velocity} position=${tx.position}")
         }

@@ -27,9 +27,22 @@ internal object InitialHandSelfChecks {
             "Native camera AnchorComponent mode=${hudAnchor?.trackingMode} offset=${hudAnchor?.positionOffset}; not a physical head-motion test")
         record("flight-audio-prepared-before-release", GameplayManager.flightAudioPrepared() && !GameplayManager.audioIsPlaying(),
             "Audio decoded before grab/release; prepared=${GameplayManager.flightAudioPrepared()}")
+        withTimeout(5000) {
+            while(true) {
+                val idle = checkNotNull(GameplayManager.getCurrentPlane()).components[TransformComponent::class.java]!!
+                val camera = checkNotNull(GameplayManager.cameraAnchor)
+                val relative = idle.position - GameplayManager.planeRoot.convertPositionFrom(Vector3.ZERO,camera)
+                if(relative.length()<=0.65f) break
+                delay(20)
+            }
+        }
         val entryPlane = checkNotNull(GameplayManager.getCurrentPlane())
         val entryTransform = checkNotNull(entryPlane.components[TransformComponent::class.java])
         val entryComponent = checkNotNull(entryPlane.components[PaperPlaneComponent::class.java])
+        val camera = checkNotNull(GameplayManager.cameraAnchor)
+        val fromHead = entryTransform.position - GameplayManager.planeRoot.convertPositionFrom(Vector3.ZERO,camera)
+        record("default-plane-is-within-natural-hand-reach", kotlin.math.sqrt(fromHead.x * fromHead.x + fromHead.z * fromHead.z) <= 0.55f &&
+            fromHead.length() <= 0.65f, "Actual default plane relative to current native camera=$fromHead; no HMD injection")
         val wings = entryPlane.getChildren().filter { it.getName().startsWith("PaperWing") }
         record("idle-plane-has-two-folded-wings", wings.size == 2 && entryComponent.wingOpenFraction == 0f &&
             wings.all { it.components[TransformComponent::class.java]?.quaternion?.let { q ->
@@ -65,6 +78,9 @@ internal object InitialHandSelfChecks {
         GameplayManager.spawnPlane(forceRespawn = true)
         val helpPlane = checkNotNull(GameplayManager.getCurrentPlane())
         val helpPosition = checkNotNull(helpPlane.components[TransformComponent::class.java]).position
+        val respawnOffset = helpPosition - GameplayManager.planeRoot.convertPositionFrom(Vector3.ZERO,camera)
+        record("respawn-keeps-plane-near-the-player", kotlin.math.sqrt(respawnOffset.x * respawnOffset.x + respawnOffset.z * respawnOffset.z) <= 0.55f,
+            "Actual respawn horizontal reach stays below55cm; offset=$respawnOffset")
         repeat(8) { SyntheticHands.feedHand(helpPosition, true, true); delay(16) }
         record("optional-help-does-not-block-grab", GameState.showHelp && GameState.planeGrabbed &&
             GameplayManager.getCurrentPlane() === helpPlane, snapshot())

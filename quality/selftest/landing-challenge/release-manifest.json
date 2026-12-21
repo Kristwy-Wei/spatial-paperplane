@@ -2,9 +2,16 @@
   "SelfTestReceiverAbsentFromDex": true,
   "SelfTestServiceAbsentFromDex": true,
   "SoakSessionAbsentFromDex": true,
-  "BounceSelfChecksAbsentFromDex": true,
-  "GripAimSelfChecksAbsentFromDex": true,
-  "CoinGrowthSelfChecksAbsentFromDex": true,
-  "PlaneVisualSelfChecksAbsentFromDex": true,
-  "PlayerProgressGuardAbsentFromDex": true
+  "BalloonSelfChecksAbsentFromDex": true,
+  "AirRingSelfChecksAbsentFromDex": true,
+  "NoseSelfChecksAbsentFromDex": true,
+  "InputIntentSelfChecksAbsentFromDex": true,
+  "CatchSelfChecksAbsentFromDex": true,
+  "VisibilitySelfChecksAbsentFromDex": true,
+  "ComboSelfChecksAbsentFromDex": true,
+  "PlayerProgressGuardAbsentFromDex": true,
+  "RouteSelfChecksAbsentFromDex": true,
+  "BankShotSelfChecksAbsentFromDex": true,
+  "CatchCueSelfChecksAbsentFromDex": true,
+  "obsoleteShopActivityAbsent": true
 }

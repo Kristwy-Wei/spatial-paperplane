@@ -47,8 +47,8 @@ internal object CleanupFlightSelfChecks {
             Vector3(0f,-1f,0f), 4f, CollisionCastHitMode.NEAREST,
             CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), GameplayManager.planeRoot).results.first()
         check(MeshScanManager.isRoomMesh(contact.entity))
-        val contactGrip = contact.position + Vector3(0f,
-            com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory.collisionSize(PlaneType.CLASSIC).y * 0.5f - 0.005f, 0f)
+        val contactGrip = contact.position - NoseContact.offset(PlaneType.CLASSIC) + Vector3(0f,
+            NoseContact.size(PlaneType.CLASSIC).y * 0.5f - 0.005f, 0f)
         // Carry the hand continuously; teleporting to the surface correctly triggers
         // the discontinuous-tracking guard rather than a physical contact release.
         repeat(20) { i ->

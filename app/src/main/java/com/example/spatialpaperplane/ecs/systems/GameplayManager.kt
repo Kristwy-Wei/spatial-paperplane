@@ -3,6 +3,7 @@ package com.example.spatialpaperplane.ecs.systems
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.example.spatialpaperplane.manager.MeshScanManager
 import com.example.spatialpaperplane.data.GameConfig
 import com.example.spatialpaperplane.data.GameState
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
@@ -36,6 +37,8 @@ import com.pico.spatial.core.ecs.simulation.CollisionGroup
 
 /** Single flight lifecycle; all plane and effect transforms use the world scene roots. */
 object GameplayManager {
+    private var initialPlacementPending = false
+    private var strandedSinceNs = 0L
     var cameraAnchor: Entity? = null
     var lastThrowRejection: String? = null
         internal set
@@ -48,7 +51,7 @@ object GameplayManager {
     private var currentPlane: Entity? = null
     private val handler = Handler(Looper.getMainLooper())
     private val effectHandler = Handler(Looper.getMainLooper())
-    private val effectPlayers = HashMap<Entity, AudioPlayerController?>()
+    private val effectPlayers = LinkedHashMap<Entity, AudioPlayerController?>()
     private val burstedPlanes = HashSet<Entity>()
     private var active = false
     private var flightSound: AudioResource? = null
@@ -56,6 +59,8 @@ object GameplayManager {
     private var flightPlayer: AudioPlayerController? = null
 
     fun loadSounds() {
+        CatchCueFx.prepareResources()
+        AirRingFx.prepareResources()
         if (flightSound == null) flightSound = AudioResource.load("paper-flight", "asset://audio/flight.wav").also { it.toGlobal() }
         if (hitSound == null) hitSound = AudioResource.load("paper-hit", "asset://audio/hit.wav").also { it.toGlobal() }
         currentPlane?.let(::prepareFlightSound)
@@ -107,6 +112,10 @@ object GameplayManager {
         worldRoot.addChild(planeRoot)
         worldRoot.addChild(fxRoot)
         LandingChallenge.initialize()
+        BalloonChallenge.initialize()
+        AirRingFx.initialize()
+        BankShotChallenge.initialize()
+        CatchCueFx.initialize()
         active = true
     }
 
@@ -123,7 +132,10 @@ object GameplayManager {
     }
 
     fun onScanCoverageChanged() {
-        if (!com.example.spatialpaperplane.manager.MeshScanManager.frozen) LandingChallenge.clearTarget()
+        if (!com.example.spatialpaperplane.manager.MeshScanManager.frozen) {
+            LandingChallenge.clearTarget()
+            BalloonChallenge.clearTargets()
+        }
         refreshRoomReadiness()
         val plane = currentPlane ?: return
         val comp = plane.components[PaperPlaneComponent::class.java] ?: return
@@ -140,9 +152,28 @@ object GameplayManager {
         val tx = plane.components[TransformComponent::class.java] ?: return
         val meshes = com.example.spatialpaperplane.manager.MeshScanManager
         if (!active || !comp.isBeingHeld || comp.hasHitMesh || GameState.planeGrabbed || !GameState.roomCalibrationConfirmed) return
-        val offsets = listOf(Vector3.ZERO, Vector3(-0.15f,0f,0f), Vector3(0.15f,0f,0f),
-            Vector3(0f,0f,-0.15f), Vector3(0f,0f,0.15f), Vector3(-0.3f,0f,0f),
-            Vector3(0.3f,0f,0f), Vector3(0f,0f,-0.3f), Vector3(0f,0f,0.3f))
+        cameraAnchor?.let { camera ->
+            val relative = tx.position - planeRoot.convertPositionFrom(Vector3.ZERO,camera)
+            val far = relative.y < -0.50f || kotlin.math.sqrt(relative.x*relative.x+relative.z*relative.z) > 0.75f
+            val now = android.os.SystemClock.elapsedRealtimeNanos()
+            if (!far || !meshes.snapshotReady) strandedSinceNs = 0L
+            else {
+                if(strandedSinceNs == 0L) strandedSinceNs = now
+                if(now-strandedSinceNs >= 300_000_000L) {
+                    val forward = planeRoot.convertRotationFrom(Quat.identity(),camera).rotateVector(Vector3(0f,0f,-1f))
+                    val horizontal = Vector3(forward.x,0f,forward.z)
+                    val direction = if(horizontal.length()>0.01f) horizontal/horizontal.length() else Vector3(0f,0f,-1f)
+                    val near = planeRoot.convertPositionFrom(Vector3.ZERO,camera)+direction*0.38f+Vector3(0f,-0.22f,0f)
+                    if(meshes.contains(near,planeRoot)) {
+                        tx.position = near; tx.quaternion = Quat(Vector3.UP,atan2(-direction.x,-direction.z))
+                    }
+                    strandedSinceNs = 0L
+                }
+            }
+        }
+        val offsets = listOf(Vector3.ZERO, Vector3(-0.08f,0f,0f), Vector3(0.08f,0f,0f),
+            Vector3(0f,0f,-0.08f), Vector3(0f,0f,0.08f), Vector3(-0.16f,0f,0f),
+            Vector3(0.16f,0f,0f), Vector3(0f,0f,-0.16f), Vector3(0f,0f,0.16f))
         for (offset in offsets) {
             val hit = planeRoot.scene?.rayCast(tx.position + offset + Vector3(0f,1f,0f), Vector3(0f,-1f,0f), 20f,
                 CollisionCastHitMode.NEAREST, CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), planeRoot)
@@ -165,7 +196,7 @@ object GameplayManager {
         val physicsReady = position != null && planeRoot.scene?.rayCast(position, Vector3(0f,-1f,0f),20f,
             CollisionCastHitMode.NEAREST,CollisionGroup(GameConfig.GROUP_SPATIAL_MESH),planeRoot)
             ?.results?.any { com.example.spatialpaperplane.manager.MeshScanManager.isRoomMesh(it.entity) } == true
-        GameState.roomReady = active && GameState.roomCalibrationConfirmed && GameState.meshCount > 0 &&
+        GameState.roomReady = active && !initialPlacementPending && GameState.roomCalibrationConfirmed && GameState.meshCount > 0 &&
             com.example.spatialpaperplane.manager.MeshScanManager.snapshotReady &&
             physicsReady && position != null && com.example.spatialpaperplane.manager.MeshScanManager.contains(position, planeRoot)
         if (position != null && !GameState.planeGrabbed && currentPlane?.components?.get(PaperPlaneComponent::class.java)?.isBeingHeld == true) {
@@ -194,20 +225,25 @@ object GameplayManager {
         if (!active) return
         if (!forceRespawn && currentPlane?.components?.get(PaperPlaneComponent::class.java)?.hasHitMesh == false) return
         handler.removeCallbacksAndMessages(null)
+        strandedSinceNs = 0L
         stopFlightSound()
         currentPlane?.destroy()
         burstedPlanes.clear()
         val plane = PaperPlaneFactory.create(initialType)
         planeRoot.addChild(plane)
         val camera = cameraAnchor ?: return
+        initialPlacementPending = GameState.meshCount == 0 || !MeshScanManager.snapshotReady
         plane.components[TransformComponent::class.java]?.apply {
-            position = planeRoot.convertPositionFrom(Vector3(0f, -0.18f, -0.65f), camera)
             val forward = planeRoot.convertRotationFrom(Quat.identity(), camera).rotateVector(Vector3(0f, 0f, -1f))
+            val horizontal = Vector3(forward.x, 0f, forward.z)
+            val reachDirection = if (horizontal.length() > 0.01f) horizontal / horizontal.length() else Vector3(0f,0f,-1f)
+            position = planeRoot.convertPositionFrom(Vector3.ZERO, camera) + reachDirection * 0.38f + Vector3(0f,-0.22f,0f)
             quaternion = Quat(Vector3.UP, atan2(-forward.x, -forward.z))
         }
         currentPlane = plane
         GameState.planeGrabbed = false
         GameState.resetDistance()
+        BalloonChallenge.newRound()
         GameState.status = if (GameState.meshCount == 0) "未读取房间。请先完成系统房间标定" else
             "靠近飞机，用拇指和食指轻捏"
         if (GameState.meshCount > 0 && !com.example.spatialpaperplane.manager.MeshScanManager.contains(
@@ -216,6 +252,17 @@ object GameplayManager {
         }
         placeIdlePlaneAboveScannedSurface()
         refreshRoomReadiness()
+        if (initialPlacementPending) handler.postDelayed({
+            if (currentPlane !== plane || GameState.planeGrabbed) return@postDelayed
+            val tx = plane.components[TransformComponent::class.java] ?: return@postDelayed
+            val forward = planeRoot.convertRotationFrom(Quat.identity(),camera).rotateVector(Vector3(0f,0f,-1f))
+            val horizontal = Vector3(forward.x,0f,forward.z)
+            val direction = if(horizontal.length()>0.01f) horizontal/horizontal.length() else Vector3(0f,0f,-1f)
+            tx.position = planeRoot.convertPositionFrom(Vector3.ZERO,camera) + direction*0.38f + Vector3(0f,-0.22f,0f)
+            tx.quaternion = Quat(Vector3.UP,atan2(-direction.x,-direction.z))
+            initialPlacementPending=false
+            refreshRoomReadiness()
+        },1500)
         prepareFlightSound(plane)
         Log.d(GameConfig.LOG_TAG, "Plane spawned: $initialType pos=${plane.components[TransformComponent::class.java]?.position} parent=${plane.getParent()?.getName()}")
     }
@@ -230,7 +277,9 @@ object GameplayManager {
     }
 
     fun onPlaneReleased(plane: Entity) {
+        val continuing = plane.components[PaperPlaneComponent::class.java]?.caughtInFlight == true
         plane.components[PaperPlaneComponent::class.java]?.let { comp ->
+            comp.caughtInFlight = false
             val horizontal = Vector3(comp.velocity.x, 0f, comp.velocity.z)
             val nose = plane.components[TransformComponent::class.java]?.quaternion?.rotateVector(Vector3(0f, 0f, -1f))
                 ?: Vector3(0f, 0f, -1f)
@@ -240,13 +289,19 @@ object GameplayManager {
         GameState.planeGrabbed = false
         GameState.lastChallengeCompleted = false
         GameState.lastLandingHit = false
-        GameState.lastBounceCount = 0
+        if (!continuing) {
+            GameState.lastBounceCount = 0
+            GameState.lastBounceBonus = 0
+        }
         GameState.lastTrickBonus = 0
         GameState.lastRewardCoins = 0
-        LandingChallenge.beginFlight()
-        GameState.resetDistance()
+        if (!continuing) {
+            LandingChallenge.beginFlight()
+            BankShotChallenge.beginFlight()
+            GameState.resetDistance()
+        }
         setTrailEmitting(plane, true)
-        GameState.status = "已出手 · 让飞机自然滑翔"
+        GameState.status = if (continuing) "接力飞行 · 路程和反弹继续累计" else "已出手 · 让飞机自然滑翔"
         prepareFlightSound(plane)
         updateFlightSound(plane, plane.components[PaperPlaneComponent::class.java]?.velocity?.length() ?: 0f, 0f)
         flightPlayer?.play()
@@ -257,21 +312,49 @@ object GameplayManager {
         plane.components[ParticleComponent::class.java]?.isEmitting = emitting
     }
 
-    fun tryBounce(plane: Entity, hitPosition: Vector3, normal: Vector3): Boolean {
+    fun onPlaneCaught(plane: Entity): Boolean {
+        val comp = plane.components[PaperPlaneComponent::class.java] ?: return false
+        if (!active || plane !== currentPlane || comp.isBeingHeld || comp.hasHitMesh) return false
+        comp.isBeingHeld = true
+        comp.caughtInFlight = true
+        comp.catchCount++
+        comp.velocity = Vector3.ZERO
+        comp.reboundAge = 1f
+        stopFlightSound()
+        setTrailEmitting(plane,false)
+        // Keep only actual flown distance/contacts; carrying never earns distance or coins.
+        return true
+    }
+
+    fun tryBounce(plane: Entity, hitPosition: Vector3, normal: Vector3, meshId: Long?=null): Boolean {
         val comp = plane.components[PaperPlaneComponent::class.java] ?: return false
         if (!active || plane !== currentPlane || comp.hasHitMesh || comp.isBeingHeld) return false
         val response = BounceMotion.reflect(comp.velocity, normal, comp.bounceCount, Random.nextFloat()) ?: return false
         val tx = plane.components[TransformComponent::class.java] ?: return false
         comp.velocity = response.velocity
         comp.bounceCount++
+        BankShotChallenge.observeBounce(hitPosition,normal,meshId)
         comp.lastBounceTime = comp.flightTime
+        comp.reboundAge = 0f
         comp.lastBounceNormal = response.normal
         comp.lastBouncePosition = tx.position
         GameState.lastBounceCount = comp.bounceCount
-        val contactRadius = PaperPlaneFactory.collisionSize(comp.planeType).length() * 0.5f + 0.08f
-        val contact = if ((hitPosition - tx.position).length() <= contactRadius) hitPosition else tx.position
+        GameState.lastBounceBonus = com.example.spatialpaperplane.data.FlightRewards.bounceCoins(comp.bounceCount)
+        GameState.bounceRevision++
+        plane.components[ParticleComponent::class.java]?.apply {
+            birthRate = 42f
+            colorGradient = ParticleColorGradient(ImpactFeedback.color(comp.bounceCount, 0.85f),
+                ImpactFeedback.color(comp.bounceCount, 0f), ParticleColorType.LINEAR,
+                Color4(0f, 0f, 0f, 0f), ParticleColorGradientMode.LINEAR)
+        }
+        // Move only a small separating distance, within the actual committed room coverage.
+        val separated = tx.position + response.normal * 0.012f
+        if (MeshScanManager.contains(separated, planeRoot)) tx.position = separated
+        val nosePosition = NoseContact.position(tx.position, tx.quaternion, comp.planeType)
+        val contactRadius = NoseContact.size(comp.planeType).length() * 0.5f + 0.06f
+        val contact = if ((hitPosition - nosePosition).length() <= contactRadius) hitPosition else nosePosition
         spawnCollisionBurst(fxRoot.convertPositionFrom(contact, planeRoot), comp.bounceCount)
-        GameState.status = if (comp.bounceCount == 1) "💥 反弹！继续飞向金色圆环" else "💥 二连反弹！落点奖励翻倍"
+        GameState.status = "💥 第 ${comp.bounceCount} 次反弹 · 连击 +${GameState.lastBounceBonus} 金币"
         Log.d(GameConfig.LOG_TAG, "Mesh bounce ${comp.bounceCount}: normal=$normal velocity=${comp.velocity}")
         return true
     }
@@ -285,13 +368,15 @@ object GameplayManager {
         stopFlightSound()
         setTrailEmitting(plane, false)
         val planePosition = plane.components[TransformComponent::class.java]?.position ?: return
-        val contactRadius = PaperPlaneFactory.collisionSize(comp.planeType).length() * 0.5f + 0.08f
+        val transform = checkNotNull(plane.components[TransformComponent::class.java])
+        val nosePosition = NoseContact.position(planePosition, transform.quaternion, comp.planeType)
+        val contactRadius = NoseContact.size(comp.planeType).length() * 0.5f + 0.06f
         // Initial-overlap casts on this device can return a zero contact point. The cast still proves
         // a real mesh hit; keep its sound at the stopped aircraft rather than an unrelated origin.
-        val contactPosition = if ((hitPosition - planePosition).length() <= contactRadius) hitPosition else planePosition
+        val contactPosition = if ((hitPosition - nosePosition).length() <= contactRadius) hitPosition else nosePosition
         if (burstedPlanes.add(plane)) spawnCollisionBurst(fxRoot.convertPositionFrom(contactPosition, planeRoot))
         val earned = GameState.recordFlight(GameState.currentDistance, GameConfig.COINS_PER_HIT,
-            LandingChallenge.settle(planePosition), comp.bounceCount)
+            LandingChallenge.settle(contactPosition), comp.bounceCount, GameState.currentBalloonScore,GameState.interactionBonus())
         showReward(planePosition, earned)
         GameState.lastFlightDistance = GameState.currentDistance
         GameState.lastResult = "💥 碰到房间物体 · +%d 金币".format(earned) + achievementText()
@@ -324,18 +409,22 @@ object GameplayManager {
 
     private fun achievementText(): String {
         val primary = when {
-            GameState.lastTrickBonus > 0 -> "反弹落点 +${GameState.lastTrickBonus}"
-            GameState.lastLandingHit -> "命中落点"
+            GameState.lastTrickBonus > 0 -> "反弹穿环 +${GameState.lastTrickBonus}"
+            GameState.lastLandingHit -> "穿环成功"
             GameState.lastChallengeCompleted -> "挑战达成"
             GameState.lastFlightWasRecord -> "新纪录"
             else -> ""
         }
+        val combo = if (GameState.lastBounceBonus > 0) " · ${GameState.lastBounceCount} 连反弹 +${GameState.lastBounceBonus}" else ""
+        val balloons = if (GameState.lastBalloonScore > 0) " · 🎈 ${GameState.lastBalloonsPopped} 个 ${GameState.lastBalloonScore} 分" else ""
         val unlock = if (GameState.lastGrowthMessage.isNotEmpty()) " · ${GameState.lastGrowthMessage}" else ""
-        return (if (primary.isNotEmpty()) " · $primary" else "") + unlock
+        return (if (primary.isNotEmpty()) " · $primary" else "") + combo + balloons + unlock
     }
 
     private fun awardFlight(base: Int): Int = GameState.recordFlight(GameState.currentDistance, base,
-        bounces = currentPlane?.components?.get(PaperPlaneComponent::class.java)?.bounceCount ?: 0)
+        landedInTarget = LandingChallenge.finishPassedThrough(),
+        bounces = currentPlane?.components?.get(PaperPlaneComponent::class.java)?.bounceCount ?: 0,
+        balloonScore = GameState.currentBalloonScore,interactionBonus=GameState.interactionBonus())
 
     private fun showReward(position: Vector3, earned: Int) {
         GameState.lastRewardCoins = earned
@@ -371,6 +460,10 @@ object GameplayManager {
             player?.let { if (it.isPlaying()) it.stop(); it.close() }
         }
         effectPlayers.clear()
+        BalloonChallenge.reset()
+        AirRingFx.reset()
+        BankShotChallenge.reset()
+        CatchCueFx.reset()
         CollisionFlash.reset()
         FlightRewardFx.reset()
         GameState.lastRewardCoins = 0
@@ -392,7 +485,15 @@ object GameplayManager {
      * ModelEntity + ParticleComponent so we have something to parent to fxRoot
      * and automatically clean up after the burst finishes.
      */
+    private fun removeEffect(burst: Entity) {
+        effectPlayers.remove(burst)?.close()
+        CollisionFlash.remove(burst)
+        runCatching { burst.destroy() }
+    }
+
     private fun spawnCollisionBurst(position: Vector3, bounceCount: Int = 0) {
+        if (effectPlayers.size >= 6) removeEffect(effectPlayers.keys.first())
+        val viewerDistance = soundDistance(position, fxRoot).coerceAtLeast(0.02f)
         val box = runCatching {
             MeshResource.createBox(Vector3(0.01f, 0.01f, 0.01f), 0f)
         }.getOrNull()
@@ -414,10 +515,10 @@ object GameplayManager {
                 else if (normal.z < 0f) Quat(Vector3.UP, Math.PI.toFloat()) else Quat.identity()
             }
         }
-        CollisionFlash.spawn(burst)
+        CollisionFlash.spawn(burst, bounceCount, viewerDistance)
 
         val pc = ParticleComponent()
-        pc.maxParticleCount = if (bounceCount == 1) 96 else 128
+        pc.maxParticleCount = ImpactFeedback.particles(bounceCount)
         pc.isLoop = false    // single burst
         pc.birthRate = 0f
         pc.mainBurstCount = ParticleIntVaryingProperty(value = pc.maxParticleCount)
@@ -426,21 +527,21 @@ object GameplayManager {
         pc.mainBurstStartTime = 0f
         pc.mainBurstTime = 0.1f
         pc.isEmitting = true
-        pc.lifetime = 0.65f
-        pc.startSize = if (bounceCount == 1) 0.075f else 0.10f
-        pc.startSpeed = if (bounceCount == 2) 1.6f else 1.3f
+        pc.lifetime = 0.45f
+        pc.startSize = minOf(0.026f, viewerDistance * 0.015f)
+        pc.startSpeed = minOf(0.35f, viewerDistance * 0.12f)
         pc.emitSpreadingAngle = 180f   // hemispherical outward
         pc.emitterShape = ParticleEmitterShape(
             ParticleEmitterShapeType.SPHERE,
             Vector3.ZERO,
             ParticleEmissionLocation.VOLUME,
-            0.04f, 0f   // size = sphere radius 4cm
+            minOf(0.018f, viewerDistance * 0.014f), 0f
         )
         pc.blendingMode = ParticleBlendingMode.ADDITIVE
         pc.isColorGradientEnabled = true
         pc.colorGradient = ParticleColorGradient(
-            if (bounceCount == 1) Color4(0.3f, 0.85f, 1f, 1f) else Color4(1.0f, 0.9f, 0.4f, 1.0f),
-            Color4(1.0f, 0.5f, 0.2f, 0.0f),    // end: orange→transparent
+            ImpactFeedback.color(bounceCount),
+            ImpactFeedback.color(bounceCount, 0f),
             ParticleColorType.LINEAR,
             Color4(0f, 0f, 0f, 0f),
             ParticleColorGradientMode.LINEAR
@@ -460,9 +561,7 @@ object GameplayManager {
         // Auto-cleanup after burst lifetime + small buffer.
         effectHandler.postDelayed({
             if (!effectPlayers.containsKey(burst)) return@postDelayed
-            effectPlayers.remove(burst)?.close()
-            CollisionFlash.remove(burst)
-            runCatching { burst.destroy() }
-        }, 1100L)
+            removeEffect(burst)
+        }, 850L)
     }
 }

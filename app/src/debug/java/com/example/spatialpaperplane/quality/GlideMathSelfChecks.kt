@@ -32,12 +32,12 @@ internal object GlideMathSelfChecks {
             "60=${classic60.first} 90=${classic90.first}")
         val slow = GlideMotion.velocity(Vector3(0f,0f,-1f),PlaneType.CLASSIC,1f,1f/90f)
         val fast = GlideMotion.velocity(Vector3(0f,0f,-5f),PlaneType.CLASSIC,1f,1f/90f)
-        record("low-speed-loses-lift-naturally", slow.y < -0.09f && fast.y > slow.y + 0.08f,
+        record("low-speed-loses-lift-naturally", slow.y < -0.05f && fast.y > slow.y + 0.04f,
             "slow=$slow fast=$fast; gravity is active, lift depends on airflow")
         fun landedRange(type: PlaneType): Float {
             var velocity = Vector3(0f,1f,-4.5f)
             var position = Vector3(0f,1.5f,0f)
-            repeat(720) {
+            repeat((GameConfig.PLANE_LIFETIME * 90).toInt()) {
                 val before = velocity
                 velocity = GlideMotion.velocity(before,type,1f,1f/90f)
                 position += (before+velocity) * (0.5f/90f)

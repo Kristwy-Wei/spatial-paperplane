@@ -1,5 +1,5 @@
 {
-  "revision": "ricochet-candidate-20261221",
+  "revision": "flight-hud-air-ring-20261221",
   "preview": "hud-preview.html",
   "regions": [
     {
@@ -69,8 +69,43 @@
       "label": "更多",
       "nativeOwner": "MainStage.kt/HudPanel",
       "covered": true
+    },
+    {
+      "id": "reward",
+      "label": "金币到账",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState",
+      "covered": true
+    },
+    {
+      "id": "growth",
+      "label": "自动成长",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState",
+      "covered": true
+    },
+    {
+      "id": "balloon-ready",
+      "label": "气球准备",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState",
+      "covered": true
+    },
+    {
+      "id": "balloon-pop",
+      "label": "连续扎破",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState",
+      "covered": true
+    },
+    {
+      "id": "balloon-result",
+      "label": "气球结算",
+      "nativeOwner": "MainStage.kt/HudPanel",
+      "stateSource": "GameState",
+      "covered": true
     }
   ],
-  "automaticRegionCount": 10,
-  "verificationLimit": "Web states only. Runtime region script computes bounds; current hardware appearance is pending."
+  "automaticRegionCount": 15,
+  "verificationLimit": "Design states only; native current-build screenshot is separate"
 }

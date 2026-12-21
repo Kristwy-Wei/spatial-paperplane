@@ -72,7 +72,8 @@ internal object FlightRewardFx {
                 coin.components[TransformComponent::class.java]?.apply {
                     position = r.start * (1f - ease) + target * ease + rotation.rotateVector(spread) * (1f - ease) + arc
                     quaternion = rotation * Quat(Vector3.UP, t * 8f)
-                    val radius = 0.026f * (1f - collect * 0.7f)
+                    val cameraPosition = owner.convertPositionFrom(Vector3.ZERO, camera)
+                    val radius = minOf(0.026f * (1f - collect * 0.7f), (position - cameraPosition).length() * 0.014f)
                     scaleVector = Vector3(radius, radius, radius)
                 }
             }
@@ -94,10 +95,33 @@ internal object FlightRewardFx {
 }
 
 class FlightFeedbackSystem : System() {
+    private data class Part(val entity: Entity, val position: Vector3, val scale: Vector3)
+    private var visualPlane: Entity? = null
+    private var parts: List<Part> = emptyList()
+    private var magnification = 1f
+
     override fun update(context: SceneUpdateContext) {
         FlightRewardFx.update(context.deltaTime)
+        AirRingFx.update(context.deltaTime)
+        BankShotChallenge.update(context.deltaTime)
+        CatchCueFx.update(context.deltaTime)
         val plane = GameplayManager.getCurrentPlane() ?: return
         val comp = plane.components[PaperPlaneComponent::class.java] ?: return
         PaperPlaneFactory.updateWings(plane, !comp.hasHitMesh && (GameState.planeGrabbed || !comp.isBeingHeld), context.deltaTime)
+        if(visualPlane !== plane) {
+            visualPlane = plane; magnification = 1f
+            parts = plane.getChildren().mapNotNull { child ->
+                child.components[TransformComponent::class.java]?.let { Part(child,it.position,it.scaleVector) }
+            }
+        }
+        val camera = GameplayManager.cameraAnchor ?: return
+        val tx = plane.components[TransformComponent::class.java] ?: return
+        val distance = (tx.position - GameplayManager.planeRoot.convertPositionFrom(Vector3.ZERO,camera)).length()
+        val target = if(comp.isBeingHeld) 1f else AircraftVisibility.scale(distance)
+        magnification = if(comp.isBeingHeld) 1f else magnification + (target - magnification) *
+            (1f - kotlin.math.exp(-6f * context.deltaTime.coerceIn(0f,0.05f)))
+        parts.forEach { part -> part.entity.components[TransformComponent::class.java]?.apply {
+            position = part.position * magnification; scaleVector = part.scale * magnification
+        } }
     }
 }

@@ -1,7 +1,7 @@
 {
   "type": "CLASSIC",
   "sourceSha256": "fce897c928bd6892213dd67c33457eb9c6f9e02237090591b1e3769c0cd3c7f2",
-  "assetSha256": "fac58e01263e296b52557996d5a3fd59e364982f0419b90bd77a50be378a8516",
+  "assetSha256": "cf8ae9a08cd4f1bbac5809f0d2fa4edc61b7b307e99548e1d71f1a423d95df17",
   "sourceBoundsMeters": [
     [
       -0.10599999988335185,
@@ -18,13 +18,13 @@
   "uniformScaleIntoPlaneLocalSpace": 2.064024937263416,
   "normalizedBounds": [
     [
-      -0.21878664195537567,
+      -0.21878664226108016,
       -0.03928982838988304,
       -0.30000001192092896
     ],
     [
-      0.21878664195537567,
-      0.03928982838988304,
+      0.21878664226108016,
+      0.03928982886458876,
       0.30000001192092896
     ]
   ],
@@ -35,6 +35,19 @@
     "PaperWingRight": 32,
     "TailStabilizer": 0,
     "TwinFinAirframe": 0
+  },
+  "finTriangles": 0,
+  "authoredWingPivots": {
+    "PaperWingRight": [
+      0.0005418065267128029,
+      0.012199502913012531,
+      0.0007061200815761408
+    ],
+    "PaperWingLeft": [
+      -0.0005418065267128029,
+      0.012199502913012531,
+      0.0007061200815761408
+    ]
   },
   "origin": "https://3d.bytedance.net/generate/agent",
   "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"

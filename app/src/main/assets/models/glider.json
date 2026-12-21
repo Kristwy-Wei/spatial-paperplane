@@ -1,7 +1,7 @@
 {
   "type": "GLIDER",
   "sourceSha256": "db4b0482c48082f25f702bf316057396a356bac79f798fb98ff9ddc23a881ead",
-  "assetSha256": "b5b96c27bf8ce12da54628a82e04de86b64f39d9826af1046b66d92de4abf839",
+  "assetSha256": "3d0f57e5c91f183bdd63c3092fc1e1b13a12396a24d4f2a4dcf0f8144846fa23",
   "sourceBoundsMeters": [
     [
       -0.2150000035762787,
@@ -35,6 +35,19 @@
     "PaperWingRight": 160,
     "TailStabilizer": 152,
     "TwinFinAirframe": 0
+  },
+  "finTriangles": 0,
+  "authoredWingPivots": {
+    "PaperWingLeft": [
+      0.0,
+      0.0026627206804663763,
+      0.001775151528938496
+    ],
+    "PaperWingRight": [
+      0.0,
+      0.0026627206804663763,
+      0.001775151528938496
+    ]
   },
   "origin": "https://3d.bytedance.net/generate/agent",
   "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"

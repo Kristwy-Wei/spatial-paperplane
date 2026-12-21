@@ -60,7 +60,7 @@ internal object PlaneVisualSelfChecks {
             record("glider-has-long-wings-and-tail", span(wings[1]) > span(wings[0]) * 1.35f && meshPositions(gliderTail).isNotEmpty(),
                 "Generated glider wings are wider than classic; actual separate tail geometry")
             val jetWing = meshPositions(wings[2].single { it.getName() == "PaperWingLeft" })
-            val fins = meshPositions(all[2].single { it.getName() == "TwinFinAirframe" })
+            val fins = all[2].filter { it.getName().startsWith("GeneratedFin_") }.flatMap(::meshPositions)
             record("jet-has-swept-delta-wing-and-twin-fins", jetWing.filterIndexed { i, _ -> i % 3 == 2 }.any { it > 0.08f } &&
                 fins.filterIndexed { i, _ -> i % 3 == 0 }.any { it < -0.02f } &&
                 fins.filterIndexed { i, _ -> i % 3 == 0 }.any { it > 0.02f },

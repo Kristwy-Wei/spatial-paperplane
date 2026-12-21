@@ -3,6 +3,7 @@ package com.example.spatialpaperplane.ui
 import com.example.spatialpaperplane.ecs.entities.GeneratedPlaneModels
 
 import android.util.Log
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
@@ -27,8 +30,6 @@ import com.example.spatialpaperplane.data.*
 import com.example.spatialpaperplane.ecs.systems.*
 import com.example.spatialpaperplane.manager.MeshScanManager
 import com.example.spatialpaperplane.platform.RoomCalibrationLauncher
-import com.example.spatialpaperplane.SHOP_WINDOW
-import com.example.spatialpaperplane.SHOP_TAG
 import com.pico.spatial.core.ecs.*
 import com.pico.spatial.core.ecs.anchor.AnchorTarget
 import com.pico.spatial.core.ecs.simulation.KinematicCollisionReportMode
@@ -42,7 +43,6 @@ import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.content.setAccessibilityActions
 import com.pico.spatial.ui.foundation.dsl.registerSystem
 import com.pico.spatial.ui.foundation.dsl.unregisterSystem
-import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -83,6 +83,7 @@ fun MainStage() {
             GameplayManager.resume()
             registerSystem<HandThrowSystem>()
             registerSystem<FlightSystem>()
+            registerSystem<BalloonChallengeSystem>()
             registerSystem<LandingChallengeSystem>()
             registerSystem<CollisionFlashSystem>()
             registerSystem<FlightFeedbackSystem>()
@@ -131,6 +132,7 @@ fun MainStage() {
                 GameState.roomReady = false
                 unregisterSystem<HandThrowSystem>()
                 unregisterSystem<FlightSystem>()
+                unregisterSystem<BalloonChallengeSystem>()
                 unregisterSystem<LandingChallengeSystem>()
                 unregisterSystem<CollisionFlashSystem>()
                 unregisterSystem<FlightFeedbackSystem>()
@@ -154,9 +156,15 @@ fun MainStage() {
             worldRoot.addChild(MeshScanManager.root)
             GeneratedPlaneModels.prepare()
             GameplayManager.initialize(worldRoot, camera)
-            LandingChallenge.root.components.set(AccessibilityComponent(label = "真实房间落点", value = "尚未准备真实落点")
+            LandingChallenge.root.components.set(AccessibilityComponent(label = "悬浮金环", value = "正在真实房间净空中准备金环")
                 .apply { isAccessibilityElement = true })
             content.setAccessibilityActions(LandingChallenge.root, "challenge.landing-target") {}
+            BalloonChallenge.root.components.set(AccessibilityComponent(label = "彩色气球挑战", value = "正在房间空处放置气球")
+                .apply { isAccessibilityElement = true })
+            content.setAccessibilityActions(BalloonChallenge.root, "challenge.room-balloons") {}
+            BankShotChallenge.root.components.set(AccessibilityComponent(label="家具反弹挑战",value="正在寻找真实家具反弹路线")
+                .apply {isAccessibilityElement=true})
+            content.setAccessibilityActions(BankShotChallenge.root,"challenge.furniture-bank") {}
             // FlightSystem owns swept contacts and responses. Native queued Enter/Update
             // events must not settle an aircraft that has just reflected from that surface.
             // Keep the compact HUD in the same place relative to the head.
@@ -184,10 +192,31 @@ fun MainStage() {
 @Composable
 private fun HudPanel() {
     val context = LocalContext.current
-    val navigator = LocalSpatialNavigator.current
-    val scope = rememberCoroutineScope()
     var more by remember { mutableStateOf(false) }
     val reward = remember { Animatable(1f) }
+    val comboPulse = remember { Animatable(0f) }
+    val bankPulse = remember { Animatable(0f) }
+    LaunchedEffect(GameState.bankShotRevision) {
+        if(GameState.bankShotBonus>0) {bankPulse.snapTo(1f);bankPulse.animateTo(0f,tween(1000))}
+    }
+    LaunchedEffect(GameState.bounceRevision) {
+        if (GameState.lastBounceCount > 0) {
+            comboPulse.snapTo(1f)
+            comboPulse.animateTo(0f, tween(750))
+        }
+    }
+    LaunchedEffect(GameState.balloonRevision) {
+        if (GameState.currentBalloonsPopped > 0) {
+            comboPulse.snapTo(1f)
+            comboPulse.animateTo(0f, tween(750))
+        }
+    }
+    LaunchedEffect(GameState.airRingCleared) {
+        if (GameState.airRingCleared) {
+            comboPulse.snapTo(1f)
+            comboPulse.animateTo(0f,tween(1000))
+        }
+    }
     LaunchedEffect(GameState.rewardRevision) {
         if (GameState.rewardRevision > 0 && GameState.lastRewardCoins > 0) {
             reward.snapTo(0f)
@@ -198,8 +227,10 @@ private fun HudPanel() {
         if (GameState.planeGrabbed) more = false
     }
     Column(
-        modifier = Modifier.background(Color(0xCC1A1A1A), RoundedCornerShape(12.dp))
-            .padding(12.dp).width(260.dp),
+        modifier = Modifier
+            .then(if (GameState.showHelp || !GameState.roomCalibrationConfirmed)
+                Modifier.background(Color(0xDC111B22), RoundedCornerShape(12.dp)) else Modifier)
+            .padding(12.dp).width(if (GameState.showHelp || !GameState.roomCalibrationConfirmed) 260.dp else 300.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when {
@@ -210,120 +241,115 @@ private fun HudPanel() {
             }
             GameState.showHelp -> {
                 Text("轻捏 → 前甩 → 松手", fontSize = 18.sp, color = Color.White)
-                Text("靠近飞机，捏合拇指和食指。抓住后在身前空处前甩松手，不用举过头；让手保持在视野内。轻甩近、用力甩远，松手后自然滑翔。",
-                    fontSize = 15.sp, color = Color.White)
-                Text("飞行结束会结算金币并重生，没有生命次数限制。", fontSize = 14.sp, color = Color.White)
-                Text("累计获得40金币自动进化滑翔机，120金币进化喷气式；之后继续自动提升能力，升级不扣金币。", fontSize = 14.sp, color = Color.White)
-                Text("看到金色圆环时，投掷让飞机落入圆环。圆环在真实平整表面上，命中加 8 金币；拿过去轻放不算。", fontSize = 14.sp, color = Color.White)
-                Text("墙面、家具边缘最多反弹两次；落地或落到桌面会结束。反弹后命中圆环，每次反弹再加 4 金币。", fontSize = 14.sp, color = Color.White)
+                Text("捏住飞机，在身前向前甩手并松开；轻甩近、用力甩远。",fontSize=15.sp,color=Color.White)
+                Text("机头扎破气球赚分，穿过金环加奖励，借家具反弹继续飞。",fontSize=15.sp,color=Color.White)
+                Text("金币累计自动进化飞机；飞回来可捏住再投，拿着移动不计分。",fontSize=14.sp,color=Color.White)
                 Button(onClick = { GameState.showHelp = false }) { Text("回到游戏") }
             }
-            more -> {
-                Button(onClick = { more = false }) { Text("回到游戏") }
-                Button(onClick = { more = false; GameState.showHelp = true }) { Text("玩法说明") }
-                Button(onClick = { scope.launch { navigator.openWindowContainer(SHOP_WINDOW, SHOP_TAG); more = false } }) {
-                    Text("飞机切换")
-                }
-                Button(onClick = { GameplayManager.spawnPlane(forceRespawn = true); more = false },
-                    enabled = GameState.meshCount > 0) { Text("重新放置飞机") }
-                Button(onClick = { RoomCalibrationLauncher.open(context) }, enabled = !GameState.roomCalibrationPending) {
-                    Text("重新标定房间")
-                }
-                Text("挑战纪录 ${"%.2f".format(GameState.bestDistance)} m", fontSize = 14.sp, color = Color.White)
-                Text("累计路程 ${"%.1f".format(GameState.totalDistance)} m", fontSize = 14.sp, color = Color.White)
-                Text("单次挑战 ${GameState.challengeIndex}/${com.example.spatialpaperplane.data.FlightGoals.count}", fontSize = 14.sp, color = Color.White)
-                Text("真实落点命中 ${GameState.landingHits} 次", fontSize = 14.sp, color = Color.White)
-                GameState.nextPlaneToUnlock()?.let { next ->
-                    Text("再赚 ${(CoinGrowth.threshold(next) - GameState.lifetimeCoins).coerceAtLeast(0)} 金币进化${next.displayName}",
-                        fontSize = 14.sp, color = Color.White)
-                }
-                Text("累计获得 ${GameState.lifetimeCoins} 金币 · 自动成长", fontSize = 14.sp, color = Color.White)
-            }
             else -> {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val distance = if (GameState.currentDistance > 0f) GameState.currentDistance else GameState.lastFlightDistance
-                    Text("路程 ${"%.2f".format(distance)} m", fontSize = 18.sp, color = Color.White)
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                        Text("金币 ${GameState.coins}", fontSize = 18.sp, color = Color(0xFFFFC107),
-                            modifier = Modifier.graphicsLayer {
-                                val pulse = kotlin.math.sin(reward.value * Math.PI).toFloat() * 0.13f
-                                scaleX = 1f + pulse; scaleY = 1f + pulse
-                            })
-                        if (reward.value < 1f && GameState.lastRewardCoins > 0) {
-                            Text("+${GameState.lastRewardCoins} 金币", fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFFD54F), modifier = Modifier.graphicsLayer {
-                                    alpha = (1f - ((reward.value - 0.7f) / 0.3f).coerceIn(0f, 1f))
-                                    translationY = -reward.value * 10f
-                                })
+                val ink = Color(0xFFB4F6DF)
+                val dim = Color(0xBB92CEBE)
+                val showCurrent = GameState.planeGrabbed || (GameState.currentFlightProgress > 0f && GameState.lastRewardCoins == 0)
+                val distance = if (showCurrent || GameState.currentDistance > 0f) GameState.currentDistance else GameState.lastFlightDistance
+                val score = if (showCurrent || GameState.currentBalloonScore > 0) GameState.currentBalloonScore else GameState.lastBalloonScore
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("PAPER  /  ${GameState.currentPlane.name}", fontSize = 11.sp, color = dim,
+                        fontFamily = FontFamily.Monospace)
+                    Text("● ${GameState.coins}", fontSize = 13.sp, color = Color(0xFFFFD778),
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.graphicsLayer {
+                            val pulse = kotlin.math.sin(reward.value * Math.PI).toFloat() * 0.13f
+                            scaleX = 1f + pulse; scaleY = 1f + pulse
+                        }.semantics { contentDescription = "金币 ${GameState.coins}" })
+                }
+                Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+                    val mid = size.width * 0.5f; val y = size.height * 0.45f
+                    drawLine(ink.copy(alpha=0.7f),Offset(0f,y),Offset(mid-22.dp.toPx(),y),1.dp.toPx())
+                    drawLine(ink.copy(alpha=0.7f),Offset(mid+22.dp.toPx(),y),Offset(size.width,y),1.dp.toPx())
+                    drawLine(ink,Offset(mid-15.dp.toPx(),y),Offset(mid-5.dp.toPx(),y),1.5.dp.toPx())
+                    drawLine(ink,Offset(mid-5.dp.toPx(),y),Offset(mid,y+5.dp.toPx()),1.5.dp.toPx())
+                    drawLine(ink,Offset(mid,y+5.dp.toPx()),Offset(mid+5.dp.toPx(),y),1.5.dp.toPx())
+                    drawLine(ink,Offset(mid+5.dp.toPx(),y),Offset(mid+15.dp.toPx(),y),1.5.dp.toPx())
+                    for (i in 0..12) {
+                        val x=size.width*i/12f
+                        drawLine(dim.copy(alpha=0.6f),Offset(x,y),Offset(x,y-(if(i%3==0)5.dp.toPx() else 2.dp.toPx())),1.dp.toPx())
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column {
+                        Text("路程 / DIST", fontSize=10.sp, color=dim, fontFamily=FontFamily.Monospace)
+                        Text("%05.2f m".format(distance),fontSize=27.sp,color=ink,fontFamily=FontFamily.Monospace)
+                    }
+                    Column(horizontalAlignment=androidx.compose.ui.Alignment.End) {
+                        Text("气球 / SCORE",fontSize=10.sp,color=dim,fontFamily=FontFamily.Monospace)
+                        Text("%03d".format(score),fontSize=25.sp,color=Color(0xFFFFD778),fontFamily=FontFamily.Monospace,
+                            modifier=Modifier.graphicsLayer { scaleX=1f+comboPulse.value*0.08f;scaleY=1f+comboPulse.value*0.08f })
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween,
+                    verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    val cue = when {
+                        !GameState.roomReady -> "房间准备"
+                        GameState.planeGrabbed -> "前甩 · 松手"
+                        GameState.airRingCleared -> "穿环成功 +8"
+                        GameState.catchCueActive -> "捏住接力"
+                        bankPulse.value>0f -> "反弹挑战 +${GameState.bankShotBonus}"
+                        comboPulse.value > 0f && GameState.currentBalloonsPopped > 0 -> "+${GameState.lastBalloonPoints} 分"
+                        comboPulse.value > 0f && GameState.lastBounceCount > 0 -> "${GameState.lastBounceCount} 连反弹"
+                        GameState.currentFlightProgress > 0f && GameState.lastRewardCoins == 0 -> "自然滑翔"
+                        reward.value < 1f && GameState.lastRewardCoins > 0 -> "+${GameState.lastRewardCoins} 金币"
+                        GameState.routeTargetCount>=3 -> "沿气球串线投掷"
+                        else -> "靠近 · 轻捏"
+                    }
+                    Text(if(com.example.spatialpaperplane.BuildConfig.DEBUG && HandState.testInput) "自测中" else cue,
+                        fontSize=13.sp,color=if(GameState.airRingCleared)Color(0xFFFFEAA2) else ink,
+                        fontFamily=FontFamily.Monospace,
+                        modifier=Modifier.graphicsLayer {
+                            scaleX=1f+if(GameState.airRingCleared)comboPulse.value*0.12f else 0f
+                            scaleY=scaleX
+                        })
+                    if (!GameState.airRingCleared && GameState.ringDirection.isNotEmpty()) {
+                        val arrow=when(GameState.ringDirection) { "左侧"->"←";"右侧"->"→";"身后"->"↶";else->"↑" }
+                        Text("$arrow 金环",fontSize=12.sp,color=Color(0xDDFFD778))
+                    }
+                    Text("⋯",fontSize=24.sp,color=if(GameState.planeGrabbed)dim.copy(alpha=0.3f) else ink,
+                        modifier=Modifier.clickable(enabled=!GameState.planeGrabbed) { more=!more }
+                            .semantics { contentDescription="更多" })
+                }
+                if (more) {
+                    Column(Modifier.fillMaxWidth().background(Color(0xD9111B22),RoundedCornerShape(10.dp)).padding(10.dp),
+                        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Text("飞机切换",fontSize=12.sp,color=dim)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            PlaneType.entries.forEach { type ->
+                                Button(onClick={GameplayManager.switchPlane(type)},modifier=Modifier.weight(1f)
+                                    .semantics {contentDescription=type.displayName},
+                                    enabled=GameState.isUnlocked(type) && !GameState.planeGrabbed) {
+                                    val name=when(type) {PlaneType.CLASSIC->"经典";PlaneType.GLIDER->"滑翔";PlaneType.JET->"喷气"}
+                                    Text((if(GameState.currentPlane==type)"✓ " else "")+name,fontSize=13.sp)
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Button(onClick={more=false;GameState.showHelp=true},modifier=Modifier.weight(1f)) {Text("玩法说明",fontSize=13.sp)}
+                            Button(onClick={GameplayManager.spawnPlane(forceRespawn=true);more=false},modifier=Modifier.weight(1f),
+                                enabled=GameState.meshCount>0) {Text("重新放置",fontSize=13.sp)}
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                            if (!GameState.roomReady) {
+                            Text("房间标定",fontSize=12.sp,color=dim,modifier=Modifier.clickable(enabled=!GameState.roomCalibrationPending) {
+                                more=false;RoomCalibrationLauncher.open(context)
+                            }.semantics {contentDescription="重新标定房间"})
+                            }
+                            Text("收起",fontSize=12.sp,color=ink,modifier=Modifier.clickable {more=false}
+                                .semantics {contentDescription="收起更多"})
                         }
                     }
                 }
-                Text(GameState.objectiveText(), fontSize = 14.sp, color = Color.White)
-                Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0x553F3F3F))) {
-                    Box(Modifier.fillMaxWidth(CoinGrowth.progress(GameState.lifetimeCoins)).height(3.dp).background(Color(0xFFFFC107)))
-                }
-                Text(if (com.example.spatialpaperplane.BuildConfig.DEBUG && HandState.testInput)
-                    "正在自动自测" else GameState.status, fontSize = 16.sp, color = Color.White)
-                Button(onClick = { more = true }, enabled = !GameState.planeGrabbed) { Text("更多") }
             }
         }
-    }
-}
-
-@Composable
-fun UpgradeShopWindow() {
-    val navigator = LocalSpatialNavigator.current
-    val scope = rememberCoroutineScope()
-    Column(
-        modifier = Modifier
-            .background(Color(0xCC263238), RoundedCornerShape(12.dp))
-            .padding(12.dp)
-            .fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text("✈ 飞机切换", fontSize = 16.sp, color = Color(0xFFFFC107),
-            fontWeight = FontWeight.Bold)
-        Text("当前飞机: ${GameState.currentPlane.displayName}", fontSize = 13.sp, color = Color.White)
-        Text("金币：${GameState.coins}", fontSize = 16.sp, color = Color(0xFFFFC107))
-        Text("累计获得 ${GameState.lifetimeCoins} 金币", fontSize = 13.sp, color = Color.White)
-        Text(GameState.growthText(), fontSize = 13.sp, color = Color.White)
-        Button(onClick = { scope.launch { navigator.closeWindowContainer(SHOP_WINDOW, SHOP_TAG) } }) {
-            Text("返回飞行")
-        }
-
-        Spacer(Modifier.height(4.dp))
-        Text("— 飞机款式 —", fontSize = 12.sp, color = Color(0xFFB0BEC5))
-        PlaneType.entries.forEach { plane ->
-            val isSelected = plane == GameState.currentPlane
-            val unlocked = GameState.isUnlocked(plane)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = "选择${plane.displayName}" }
-                    .clickable(enabled = unlocked && !isSelected) {
-                        GameplayManager.switchPlane(plane)
-                    }
-                    .background(
-                        if (isSelected) Color(0xFF1976D2) else Color(0xFF37474F),
-                        RoundedCornerShape(6.dp)
-                    )
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("✈ ${plane.displayName}", fontSize = 13.sp, color = Color.White)
-                Text(
-                    text = when {
-                        isSelected -> "✓ 使用中"
-                        unlocked -> "点击切换"
-                        else -> "再赚 ${(CoinGrowth.threshold(plane) - GameState.lifetimeCoins).coerceAtLeast(0)} 金币进化"
-                    },
-                    fontSize = 12.sp,
-                    color = if (isSelected) Color(0xFFFFEB3B) else Color(0xFFB0BEC5)
-                )
-            }
-        }
-
-        Text("金币自动推动成长，升级不扣金币。", fontSize = 13.sp, color = Color(0xFFB0BEC5))
     }
 }
 

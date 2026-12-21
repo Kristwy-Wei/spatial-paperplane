@@ -1,15 +1,15 @@
-# 当前工程验收
+# 当前工程验收：连续路线、真实反弹挑战与主动接力
 
-AI Studio 生成模型版在 PB3310PGL7130014B 上完成 **169/169** 短回归，runId1797848062475 / PID27677，complete=true、error=null。三款基础飞机由用户指定的 [AI Studio](https://3d.bytedance.net/generate/agent) 分别生成：经典款240面、滑翔机708面、喷气式234面。平台生成、优化及分件流程9/9完成、三款成功；应用使用已有独立机翼且符合预算的原始生成GLB，保留纸质造型与PBR材质，再统一方向、尺寸和动画分组。[模型来源](landing-challenge/model-provenance.json)。
+当前候选在指定真机上完成 **279/279** 短回归，runId1797861064021 / PID863，complete=true、error=null。合成手部关节用于输入，房间、运动、碰撞和音频使用真实SDK。自测前后当前玩家存档逐项一致。[脱敏回归摘要](balloons/regression-summary.json)。
 
-同一轮检查覆盖实际GLB加载、三种轮廓、左右翼折叠/展开、后续等级增加结构、完整掌心瞄准、累计金币成长、六阶段飞行响应和滑翔差异、实际家具碰撞与最多两次反弹、目标结算、音频和清理。输入是合成手部关节，使用真实SDK及已扫描房间；测试前后玩家存档逐项一致。[脱敏回归摘要](landing-challenge/regression-summary.json)。
+3–7颗暖色气球在实际净空中串向较远的金属环，小箭头提示进场方向；完整路线加4金币。实际原生飞行已连续扎破完整3颗串线。真实家具标记引导反弹：实际机头碰撞触发挑战，之后扎球加6，穿环提升为10，同轮最高10，最终结算一次。奖励分支由测试回调核对，尚无真人完成整段反弹后穿环的证据。近手接力光圈与空间音实际出现，仍需主动捏合，携带不计分。
 
-Release启动、飞机切换/返回、重启与成长显示通过；项目和运行时审计均0错误，Debug测试入口不进入Release。独立构建Debug401项、Release397项运行内容一致，70项编译输入匹配。[Release摘要](landing-challenge/release-runtime-summary.json)、[独立构建](landing-challenge/clean-build-validation.json)、[交付校验](landing-challenge/engineering-gate.json)。
+普通Release的更多展开、三款选机、恢复原机型、收起、重启与金币/机型保存通过。更多在同一HUD展开；正常房间就绪时隐藏标定按钮。四个运行节点审计0错误、0警告；所有Debug测试入口不进入Release。98项构建输入匹配当前候选，独立构建Debug404项、Release400项运行内容分别一致。[Release摘要](landing-challenge/release-runtime-summary.json)、[运行审计](landing-challenge/runtime-audit-summary.json)、[干净构建](landing-challenge/clean-build-validation.json)、[工程门禁](landing-challenge/engineering-gate.json)。
 
-Debug SHA256：`525a0d425e01f6f66e13c677d05290056bcf9a0ceaaf82a50ba96ac12bb6df8c`。Release SHA256：`a6c060e3f6040bed8ffd31c77deafa1e2a966b7c03269b4c7be319597a4d9d2d`。当前交付文件名`paperplane-evolution-release-1.0.apk`；构建方法见README。
+Debug SHA256：`73aaedb39f157802a237815b3358b8c78ac1f8fdab804e4c06050ad657994d7c`。Release SHA256：`037152ff8db06bdca2bd51e856f4a948034b801c37a6a097aa60de96d9fe7c26`。本地交付文件为`spatial-paperplane-connected-release-1.0.apk`，构建方法见README。
 
-金币成长门槛为40、120、240、400、600，前两次进化机型，之后继续增加可见结构并提升投掷响应和滑翔能力，升级不扣金币。同样合成手部输入下六阶段初速度及无房间障碍的计算路程递增；实际飞行仍受真实家具、扫描缺口和8秒寿命限制。机头相对抓起时掌心到捏合点固定，开指不重定义方向。原生窗口只切换三款飞机。
+三款基础飞机由指定的[AI Studio](https://3d.bytedance.net/generate/agent)生成，保留原始独立网格、PBR材质和折翼。累计40、120、240、400、600金币自动成长，提升外形、投掷响应和滑翔能力，升级不扣金币。真实飞行继续受家具、扫描缺口及14秒期限限制，没有固定起步速度或空中推进。[模型来源](landing-challenge/model-provenance.json)。
 
-[六阶段模型结构图](../competition/pitch/evolution-models.png)来自实际SDK局部网格，示意色不代表MR材质或真人观感。本轮未做30分钟长稳，真人手感、空间听感、佩戴走动对齐及连续真人实录未判定；工程自测不保证参赛名次。旧版本和早期失败记录保留在本地，公开仓库不包含房间坐标、录屏、玩家存档或原始设备日志。
+12秒建议性能采样采集成功，Runtime平均89.7FPS；App无有效样本，整体SKIPPED。该结果不代表应用FPS或完整真人飞行/特效性能。[性能摘要](balloons/performance-summary.json)。本轮按用户要求不做30分钟长稳；真人手感、空间听感、佩戴走动对齐和同版本连续实录仍待验收。工程自测不保证参赛名次，正式VibeLab和大赛表单提交未执行。
 
-本地完整证据可用 `quality/selftest/validate_room_challenges.py --candidate ricochet` 核对；该校验需要本地原始产物，公开仓库仅保留脱敏摘要。
+公开仓库仅包含便携源码与脱敏证据。原始录屏、真实房间数据、玩家存档和设备日志留在本地；完整`validate_room_challenges.py --candidate ricochet`门禁需要本地原始产物。旧版本证据不用于当前候选结论。

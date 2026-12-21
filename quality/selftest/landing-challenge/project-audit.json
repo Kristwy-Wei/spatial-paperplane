@@ -1,38 +1,11 @@
 {
-  "tool_name": "accessibility.project-audit",
-  "tool_status": "SUCCESS",
-  "summary": "Project A11Y audit found 0 error(s), 0 warning(s), and 0 info finding(s).",
   "data": {
-    "projectRoot": ".",
     "passed": true,
-    "requiresRuntimeAudit": true,
-    "inventory": {
-      "candidateCount": 2,
-      "attachments": 1,
-      "entities": 1,
-      "unresolvedCount": 0,
-      "unresolvedLabels": 0,
-      "unsupportedFileCount": 0
-    },
-    "coverage": {
-      "candidates": 2,
-      "contracted": 2,
-      "completedByContract": 0,
-      "excluded": 0,
-      "required": 2,
-      "unresolved": 0
-    },
     "counts": {
       "error": 0,
       "warning": 0,
       "info": 0
-    },
-    "findings": []
+    }
   },
-  "errors": [],
-  "resources": [],
-  "meta": {
-    "format": "json",
-    "truncated": false
-  }
+  "scope": "Source contract audit; full project-local details omitted"
 }

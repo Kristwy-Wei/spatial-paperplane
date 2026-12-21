@@ -13,6 +13,9 @@ import com.example.spatialpaperplane.ecs.systems.HandThrowSystem
 import com.example.spatialpaperplane.ecs.systems.GlideMotion
 import com.example.spatialpaperplane.ecs.systems.ThrowMotion
 import com.example.spatialpaperplane.ecs.systems.LandingChallenge
+import com.example.spatialpaperplane.ecs.systems.BalloonChallenge
+import com.example.spatialpaperplane.ecs.systems.BankShotChallenge
+import com.example.spatialpaperplane.ecs.systems.CatchCueFx
 import com.example.spatialpaperplane.manager.MeshScanManager
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.simulation.CollisionCastHitMode
@@ -204,7 +207,7 @@ class SelfTestReceiver : BroadcastReceiver() {
                     }
                     return@launch
                 }
-                if (command == "run") runTests(context) else {
+                if (command == "run" || command == "balloon-run") runTests(context, command == "balloon-run") else {
                     if (command == "restore") {
                         GameState.coins = intent.getIntExtra("coins", GameState.coins)
                         GameState.saveProgress()
@@ -216,7 +219,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 context.filesDir.resolve("selftest-error.txt").writeText(e.stackTraceToString())
                 Log.e(TAG, "Selftest failed", e)
-                if (intent.getStringExtra("command") == "run") {
+                if (intent.getStringExtra("command") in listOf("run", "balloon-run")) {
                     val file = context.filesDir.resolve("selftest.json")
                     val previous = if (file.exists()) JSONObject(file.readText()) else JSONObject()
                     previous.put("complete", false).put("error", e.stackTraceToString())
@@ -248,6 +251,8 @@ class SelfTestReceiver : BroadcastReceiver() {
             .put("roomCalibrationReturns", GameState.roomCalibrationReturns)
             .put("roomCalibrationError", GameState.roomCalibrationError)
             .put("totalDistance", GameState.totalDistance)
+            .put("balloons", BalloonChallenge.count()).put("balloonPlacement", BalloonChallenge.searchSummary)
+            .put("balloonScore", GameState.currentBalloonScore).put("balloonsPopped", GameState.currentBalloonsPopped)
             .put("unlockedPlanes", JSONArray(GameState.unlockedPlanes.filterValues { it }.keys.map { it.name }))
             .put("lastLaunchSpeed", GameState.lastLaunchSpeed)
             .put("releaseDiagnostics", JSONArray((if (includeHandDiagnostics) HandThrowSystem.releaseDiagnostics() else emptyList()).map { row ->
@@ -282,7 +287,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             }))
     }
 
-    private suspend fun runTests(context: Context) {
+    private suspend fun runTests(context: Context, balloonsOnly: Boolean = false) {
         check(!HandState.testInput) { "A selftest is already running" }
         val runId = System.currentTimeMillis()
         context.filesDir.resolve("selftest.json").writeText(JSONObject().put("runId", runId)
@@ -324,6 +329,15 @@ class SelfTestReceiver : BroadcastReceiver() {
         val savedLandingHit = GameState.lastLandingHit
         val savedBounceCount = GameState.lastBounceCount
         val savedTrickBonus = GameState.lastTrickBonus
+        val savedBounceBonus = GameState.lastBounceBonus
+        val savedBounceRevision = GameState.bounceRevision
+        val savedBalloonState = listOf(GameState.currentBalloonsPopped, GameState.currentBalloonScore,
+            GameState.lastBalloonsPopped, GameState.lastBalloonScore, GameState.bestBalloonScore,
+            GameState.balloonRevision, GameState.lastBalloonPoints)
+        val savedAirRing = GameState.airRingCleared
+        val savedRingDirection = GameState.ringDirection
+        val savedInteraction=listOf(GameState.currentRoutePops,GameState.routeTargetCount,GameState.bankShotBonus,GameState.bankShotRevision)
+        val savedCatchCue=GameState.catchCueActive
         HandState.testInput = true
         GameState.upgrades.clear()
         fun record(name: String, passed: Boolean, evidence: Any) {
@@ -336,6 +350,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             check(temp.renameTo(context.filesDir.resolve("selftest.json"))) { "Cannot checkpoint selftest" }
         }
         try {
+            if (!balloonsOnly) {
             InitialHandSelfChecks.run(::record, savedHelp, { snapshot() })
             GlideMathSelfChecks.run(::record)
             val measuredStrengths = mutableListOf<Float>()
@@ -347,7 +362,10 @@ class SelfTestReceiver : BroadcastReceiver() {
                 repeat(12) { i -> SyntheticHands.feedHand(position + Vector3(0f,0.45f*(i+1)/12,0f),true,true);delay(16) }
                 repeat(8) { i -> SyntheticHands.feedHand(position + Vector3(0f,0.45f+i*step,0f),true,true);delay(16) }
                 SyntheticHands.feedHand(position + Vector3(0f,0.45f+8*step,0f),false,true)
-                delay(25)
+                withTimeoutOrNull(1000) {
+                    while (plane.components[PaperPlaneComponent::class.java]?.isBeingHeld == true &&
+                        GameplayManager.getCurrentPlane() === plane) delay(5)
+                }
                 measuredStrengths.add(GameState.lastLaunchSpeed)
                 record("real-ecs-release-strength-$index", GameplayManager.getCurrentPlane() === plane &&
                     plane.components[PaperPlaneComponent::class.java]?.isBeingHeld == false &&
@@ -370,6 +388,19 @@ class SelfTestReceiver : BroadcastReceiver() {
             CoinGrowthSelfChecks.run(::record)
             PlaneVisualSelfChecks.run(context, ::record)
             CleanupFlightSelfChecks.run(::record, { snapshot() })
+            ComboSelfChecks.run(context, ::record)
+            NoseSelfChecks.run(context, ::record)
+            InputIntentSelfChecks.run(::record)
+            CatchSelfChecks.run(::record)
+            VisibilitySelfChecks.run(::record)
+            }
+            BalloonSelfChecks.run(::record)
+            if (!balloonsOnly) AirRingSelfChecks.run(::record)
+            if (!balloonsOnly) {
+                RouteSelfChecks.run(::record)
+                BankShotSelfChecks.run(::record)
+                CatchCueSelfChecks.run(::record)
+            }
         } catch (e: Exception) {
             error = e.stackTraceToString()
             record("execution-error", false, error)
@@ -391,17 +422,31 @@ class SelfTestReceiver : BroadcastReceiver() {
             GameState.lastLandingHit = savedLandingHit
             GameState.lastBounceCount = savedBounceCount
             GameState.lastTrickBonus = savedTrickBonus
+            GameState.lastBounceBonus = savedBounceBonus
+            GameState.bounceRevision = savedBounceRevision
             GameState.showHelp = false
             GameState.currentPlane = savedType
             GameState.lastResult = savedResult
             GameState.lastFlightDistance = savedLastDistance
             GameState.saveProgress()
             GameplayManager.spawnPlane(forceRespawn = true)
+            GameState.currentBalloonsPopped = savedBalloonState[0]; GameState.currentBalloonScore = savedBalloonState[1]
+            GameState.lastBalloonsPopped = savedBalloonState[2]; GameState.lastBalloonScore = savedBalloonState[3]
+            GameState.bestBalloonScore = savedBalloonState[4]; GameState.balloonRevision = savedBalloonState[5]
+            GameState.lastBalloonPoints = savedBalloonState[6]
+            GameState.airRingCleared = savedAirRing; GameState.ringDirection = savedRingDirection
+            BalloonChallenge.enabledInSelfTest = false
+            LandingChallenge.enabledInSelfTest = false
+            BankShotChallenge.enabledInSelfTest=false;CatchCueFx.enabledInSelfTest=false
+            GameState.currentRoutePops=savedInteraction[0];GameState.routeTargetCount=savedInteraction[1]
+            GameState.bankShotBonus=savedInteraction[2];GameState.bankShotRevision=savedInteraction[3]
+            GameState.catchCueActive=savedCatchCue
             HandState.testInput = false
             GameState.showHelp = savedHelp
             PlayerProgressGuard.complete(context)
             val output = JSONObject().put("runId", runId).put("pid", android.os.Process.myPid())
-                .put("complete", error == null && results.length() == EXPECTED_CHECKS)
+                .put("complete", error == null && results.length() == if (balloonsOnly) 24 else EXPECTED_CHECKS)
+                .put("scope", if (balloonsOnly) "balloons-only" else "full-regression")
                 .put("error", error ?: JSONObject.NULL)
                 .put("input", "synthetic hand joint poses; real SDK ECS and real scanned room")
                 .put("results", results).put("restoredProgress", true)
@@ -412,10 +457,11 @@ class SelfTestReceiver : BroadcastReceiver() {
     }
 
 
-    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 169 }
+    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 279 }
 }
 
 internal object SyntheticHands {
+    private var repeatedOpen: Job? = null
     suspend fun throwUpFromCurrentPlane() {
         val plane = checkNotNull(GameplayManager.getCurrentPlane())
         val start = checkNotNull(plane.components[TransformComponent::class.java]).position
@@ -432,7 +478,8 @@ internal object SyntheticHands {
 
     fun feedHand(local: Vector3, closed: Boolean, right: Boolean, keepOther: Boolean = false,
         palmRotation: Quat = Quat.identity(), pinchStrength: Float? = null, palmLocal: Vector3? = null,
-        frameTimeNs: Long = SystemClock.elapsedRealtimeNanos()) {
+        frameTimeNs: Long = SystemClock.elapsedRealtimeNanos(), repeatOpen: Boolean = true) {
+        repeatedOpen?.cancel()
         val root = GameplayManager.planeRoot
         val gap = pinchStrength?.let { 0.012f + (1f-it) * 0.036f } ?: if (closed) 0.006f else 0.055f
         val rotation = root.convertRotationTo(palmRotation, null)
@@ -447,7 +494,15 @@ internal object SyntheticHands {
         val hand = HandPose(joints)
         val previous = HandState.snapshot()
         HandState.publishFrame(if (right) hand else if (keepOther) previous.right else null,
-            if (!right) hand else if (keepOther) previous.left else null,SystemClock.elapsedRealtimeNanos())
+            if (!right) hand else if (keepOther) previous.left else null,frameTimeNs)
+        if (!closed && repeatOpen) {
+            val frame = HandState.snapshot()
+            repeatedOpen = CoroutineScope(Dispatchers.Main).launch {
+                delay(20)
+                if (HandState.testInput && HandState.snapshot() === frame)
+                    HandState.publishFrame(frame.right,frame.left,SystemClock.elapsedRealtimeNanos())
+            }
+        }
     }
 
 }

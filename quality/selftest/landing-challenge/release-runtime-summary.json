@@ -1,10 +1,14 @@
 {
-  "installedSha256": "a6c060e3f6040bed8ffd31c77deafa1e2a966b7c03269b4c7be319597a4d9d2d",
-  "initialPid": 28982,
-  "restartedPid": 30065,
+  "initialPid": 3026,
+  "restartedPid": 8256,
+  "installedSha256": "037152ff8db06bdca2bd51e856f4a948034b801c37a6a097aa60de96d9fe7c26",
+  "candidateMatch": true,
   "launchSucceeded": true,
   "menusRestored": true,
   "restartSucceeded": true,
   "nativeProgressEqual": true,
-  "scope": "Generated model Release startup, aircraft-switch window and return, restart, growth display; no raw player values published"
+  "inlineInstrumentsRetained": true,
+  "threePlaneSelectionVerified": true,
+  "readyRoomCalibrationHidden": true,
+  "scope": "Current connected-challenge Release; inline menus, current plane restoration and persisted coin/type after restart"
 }

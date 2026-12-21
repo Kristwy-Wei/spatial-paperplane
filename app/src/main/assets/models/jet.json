@@ -1,7 +1,7 @@
 {
   "type": "JET",
   "sourceSha256": "015ec393b95b650a59c329f37d499b6c57b55b11fe40a17085b9f1ac7d6a05fb",
-  "assetSha256": "c924e311d2acafb26bf60fb8e243afc56abd3e2ef63a1867bb9b84fe1ad9392b",
+  "assetSha256": "fb5afece3b52468d72851400f64390efdd53d144d4a1094bd83b40761d3da60e",
   "sourceBoundsMeters": [
     [
       -0.15299999713897705,
@@ -24,17 +24,30 @@
     ],
     [
       0.23399999737739563,
-      0.06965185701847076,
+      0.06965185649989117,
       0.23858824372291565
     ]
   ],
   "triangleCount": 234,
   "groups": {
-    "GeneratedBody": 94,
-    "PaperWingLeft": 56,
-    "PaperWingRight": 56,
+    "GeneratedBody": 90,
+    "PaperWingLeft": 72,
+    "PaperWingRight": 72,
     "TailStabilizer": 0,
-    "TwinFinAirframe": 28
+    "TwinFinAirframe": 0
+  },
+  "finTriangles": 36,
+  "authoredWingPivots": {
+    "PaperWingLeft": [
+      0.0,
+      -0.048240088444967376,
+      0.03670588905588578
+    ],
+    "PaperWingRight": [
+      0.0,
+      -0.048240088444967376,
+      0.03670588905588578
+    ]
   },
   "origin": "https://3d.bytedance.net/generate/agent",
   "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"

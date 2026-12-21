@@ -1,8 +1,8 @@
 {
   "engineeringGate": "PASS",
-  "shortRegression": "169/169",
+  "shortRegression": "279/279",
   "competitionReady": false,
-  "longSoak": "Deferred by user",
+  "longSoak": "Deferred by user; not run for this iteration",
   "unverified": [
     "Current-version human gesture comfort and perceived reward/impact quality",
     "Spatial audio perception and physical room alignment",

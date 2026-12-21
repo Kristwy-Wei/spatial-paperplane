@@ -15,6 +15,8 @@ object GameState {
     var lifetimeCoins by mutableIntStateOf(0)
     var rewardRevision by mutableIntStateOf(0)
     var lastRewardCoins by mutableIntStateOf(0)
+    var bounceRevision by mutableIntStateOf(0)
+    var lastBounceBonus by mutableIntStateOf(0)
     var bestDistance by mutableStateOf(0f)
     var totalDistance by mutableStateOf(0f)
     val unlockedPlanes = mutableStateMapOf(PlaneType.CLASSIC to true)
@@ -28,7 +30,23 @@ object GameState {
     var landingHits by mutableIntStateOf(0)
     var lastLandingHit by mutableStateOf(false)
     var landingTargetText by mutableStateOf("")
+    var airRingCleared by mutableStateOf(false)
+    var ringDirection by mutableStateOf("")
     var currentDistance by mutableStateOf(0f)
+    var currentBalloonsPopped by mutableIntStateOf(0)
+    var currentRoutePops by mutableIntStateOf(0)
+    var routeTargetCount by mutableIntStateOf(0)
+    var bankShotBonus by mutableIntStateOf(0)
+    var bankShotRevision by mutableIntStateOf(0)
+    var catchCueActive by mutableStateOf(false)
+    fun interactionBonus(): Int = (if(routeTargetCount>=3 && currentRoutePops>=routeTargetCount)4 else 0)+bankShotBonus
+    var availableBalloons by mutableIntStateOf(0)
+    var currentBalloonScore by mutableIntStateOf(0)
+    var lastBalloonsPopped by mutableIntStateOf(0)
+    var lastBalloonScore by mutableIntStateOf(0)
+    var bestBalloonScore by mutableIntStateOf(0)
+    var balloonRevision by mutableIntStateOf(0)
+    var lastBalloonPoints by mutableIntStateOf(0)
     var lastFlightDistance by mutableStateOf(0f)
     var showRoomMesh by mutableStateOf(false)
     var currentFlightProgress by mutableStateOf(0f)   // 0→PLANE_LIFETIME normalized
@@ -73,6 +91,7 @@ object GameState {
         totalDistance = saved.getFloat("totalDistance", 0f).coerceAtLeast(0f)
         challengeIndex = saved.getInt("challengeIndex", 0).coerceIn(0, FlightGoals.count)
         landingHits = saved.getInt("landingHits", 0).coerceAtLeast(0)
+        bestBalloonScore = saved.getInt("bestBalloonScore", 0).coerceAtLeast(0)
         unlockedPlanes.clear()
         val unlocked = saved.getStringSet("unlockedPlanes", null)
         PlaneType.entries.filter { it == PlaneType.CLASSIC || it.name in unlocked.orEmpty() ||
@@ -97,6 +116,7 @@ object GameState {
             putFloat("totalDistance", totalDistance)
             putInt("challengeIndex", challengeIndex)
             putInt("landingHits", landingHits)
+            putInt("bestBalloonScore", bestBalloonScore)
             putStringSet("unlockedPlanes", unlockedPlanes.filterValues { it }.keys.map { it.name }.toSet())
             putString("plane", currentPlane.name)
             Upgrade.entries.forEach { putInt(it.name, levelOf(it)) }
@@ -154,7 +174,7 @@ object GameState {
     fun nextPlaneToUnlock(): PlaneType? = PlaneType.entries.firstOrNull { !isUnlocked(it) }
 
     fun growthText(): String {
-        val next = CoinGrowth.nextThreshold(lifetimeCoins) ?: return "成长已满级 · 继续挑战反弹落点和纪录"
+        val next = CoinGrowth.nextThreshold(lifetimeCoins) ?: return "成长已满级 · 继续挑战反弹穿环和纪录"
         val nextType = CoinGrowth.planeAtLevel(CoinGrowth.level(lifetimeCoins) + 1)
         val change = if (!isUnlocked(nextType)) "进化为${nextType.displayName}" else "提升飞行能力"
         return "再赚 ${next - lifetimeCoins} 金币$change"
@@ -172,9 +192,11 @@ object GameState {
     fun challengeTarget(): Float? = FlightGoals.target(challengeIndex)
 
     fun objectiveText(): String {
+        if (currentFlightProgress > 0f && currentBalloonsPopped > 0 && lastRewardCoins == 0)
+            return "🎈 ${currentBalloonsPopped} 个 · ${currentBalloonScore} 分 · 继续扎破加分"
         if (!firstThrowDone) return "先成功投掷一次"
-        if (lastLandingHit) return if (lastTrickBonus > 0) "反弹命中落点 · +${8 + lastTrickBonus} 金币"
-            else "命中真实落点 · +8 金币"
+        if (lastLandingHit) return if (lastTrickBonus > 0) "反弹穿环 · +${8 + lastTrickBonus} 金币"
+            else "穿过金环 · +8 金币"
         if (currentFlightProgress > 0f && lastRewardCoins == 0 && landingTargetText.isNotEmpty()) return landingTargetText
         return growthText()
     }
@@ -182,10 +204,20 @@ object GameState {
     var lastBounceCount by mutableIntStateOf(0)
     var lastTrickBonus by mutableIntStateOf(0)
 
+    fun recordBalloonPop(): Int {
+        val before = currentBalloonScore
+        currentBalloonsPopped = CoinGrowth.add(currentBalloonsPopped, 1)
+        currentBalloonScore = BalloonRewards.points(currentBalloonsPopped)
+        lastBalloonPoints = (currentBalloonScore.toLong() - before).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        balloonRevision++
+        return lastBalloonPoints
+    }
+
     /** Book one completed flight; the gameplay lifecycle prevents duplicate settlement. */
-    fun recordFlight(distance: Float, baseCoins: Int, landedInTarget: Boolean = false, bounces: Int = 0): Int {
+    fun recordFlight(distance: Float, baseCoins: Int, landedInTarget: Boolean = false, bounces: Int = 0,
+        balloonScore: Int = 0, interactionBonus: Int = 0): Int {
         val oldGrowthLevel = CoinGrowth.level(lifetimeCoins)
-        val meters = distance.coerceAtLeast(0f)
+        val meters = if (distance.isFinite()) distance.coerceAtLeast(0f) else 0f
         val target = challengeTarget()
         lastChallengeTarget = target ?: 0f
         lastChallengeCompleted = target != null && meters >= target
@@ -196,10 +228,16 @@ object GameState {
         bestDistance = maxOf(bestDistance, meters)
         totalDistance += meters
         lastLandingHit = landedInTarget
-        lastBounceCount = bounces.coerceIn(0, 2)
-        lastTrickBonus = if (landedInTarget) lastBounceCount * 4 else 0
+        lastBounceCount = bounces.coerceAtLeast(0)
+        lastBounceBonus = FlightRewards.bounceCoins(lastBounceCount)
+        lastTrickBonus = if (landedInTarget) (lastBounceCount.toLong() * 4).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else 0
         if (landedInTarget) landingHits++
-        val earned = baseCoins + meters.toInt() + challengeCoins + (if (landedInTarget) 8 else 0) + lastTrickBonus
+        lastBalloonScore = balloonScore.coerceAtLeast(0)
+        lastBalloonsPopped = if (lastBalloonScore > 0) currentBalloonsPopped else 0
+        bestBalloonScore = maxOf(bestBalloonScore, lastBalloonScore)
+        val earned = (baseCoins.coerceAtLeast(0).toLong() + FlightRewards.distanceCoins(meters) + challengeCoins +
+            (if (landedInTarget) 8 else 0) + lastTrickBonus + lastBounceBonus + BalloonRewards.coins(lastBalloonScore)+interactionBonus.coerceAtLeast(0))
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         coins = CoinGrowth.add(coins, earned)
         lifetimeCoins = CoinGrowth.add(lifetimeCoins, earned)
         applyCoinGrowth()
@@ -229,5 +267,7 @@ object GameState {
     fun resetDistance() {
         currentDistance = 0f
         currentFlightProgress = 0f
+        currentBalloonsPopped = 0
+        currentBalloonScore = 0
     }
 }

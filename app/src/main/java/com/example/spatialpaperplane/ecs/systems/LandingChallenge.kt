@@ -33,6 +33,15 @@ object LandingChallenge {
     data class Target(val position: Vector3, val radius: Float, val supportIds: Set<Long>, val orientation: Quat)
     var target: Target? = null
         private set
+    var airPosition: Vector3? = null
+        private set
+    var airNormal: Vector3 = Vector3(0f,0f,1f)
+        private set
+    var passedThrough = false
+        private set
+    internal var enabledInSelfTest = false
+    private var pulseTime = 0f
+    private var airClearanceShape: ShapeResource? = null
     private var marker: Entity? = null
     private var mesh: MeshResource? = null
     private var material: PhysicallyBasedMaterial? = null
@@ -49,7 +58,7 @@ object LandingChallenge {
         GameplayManager.planeRoot.addChild(root)
     }
 
-    fun beginFlight() { settled = false }
+    fun beginFlight() { settled = false; passedThrough = false; GameState.airRingCleared = false }
 
     fun prepare(force: Boolean = false): Boolean {
         if (!GameState.roomReady || GameState.planeGrabbed) return false
@@ -72,10 +81,12 @@ object LandingChallenge {
         fun surface(point: Vector3): Pair<Vector3, Long>? {
             return MeshScanManager.surfaceBelow(point,owner) ?: run { reject("missingTriangle"); null }
         }
+        // Prefer a clear near-hand approach, then retain a real distant goal for bank shots.
+        for(preferDirect in listOf(true,false)) {
         for (step in bearings.indices) {
             val bearing = bearings[(step + nextBearing) % bearings.size]
             val direction = forward * cos(bearing) + side * sin(bearing)
-            for (distance in listOf(0.55f, 0.9f, 1.4f, 2f, 2.6f, 3.2f, 4f, 4.8f)) {
+            for (distance in listOf(2.4f, 3f, 3.6f, 4.2f, 4.8f)) {
                 val candidate = surface(origin + direction * distance + Vector3(0f, 0.05f, 0f)) ?: continue
                 surfaces++
                 val center = candidate.first
@@ -116,6 +127,25 @@ object LandingChallenge {
                 if (scene.convexCast(clearance, measuredCenter + normal * 1.2f, orientation,
                         normal * -1f, 1.13f, CollisionCastHitMode.NEAREST, mask, owner)
                         .results.isNotEmpty()) { reject("clearance"); continue }
+                val gateCenter = Vector3(measuredCenter.x,maxOf(measuredCenter.y+0.78f,origin.y+0.18f),measuredCenter.z)
+                if(preferDirect && !RoomFlightPath.releaseOptions(origin,gateCenter).any {
+                        RoomFlightPath.clear(it,gateCenter,0.04f)
+                    }) {
+                    reject("flightCorridor");continue
+                }
+                val viewer = GameplayManager.cameraAnchor?.let { owner.convertPositionFrom(Vector3.ZERO,it) } ?: origin
+                val relative = gateCenter-viewer
+                if (sqrt(relative.x*relative.x+relative.z*relative.z)<2.4f) { reject("gateTooNear"); continue }
+                val towardPlayer = Vector3(origin.x-gateCenter.x,0f,origin.z-gateCenter.z)
+                if (towardPlayer.length() < 0.1f) { reject("gateDirection"); continue }
+                val gateNormal = towardPlayer / towardPlayer.length()
+                val gateAxis = Vector3.cross(Vector3.UP,gateNormal)
+                val gateRotation = Quat(gateAxis / gateAxis.length(),Math.PI.toFloat()*0.5f)
+                val gateClearance = airClearanceShape ?: ShapeResource.createBox(Vector3(0.80f,0.10f,0.80f))
+                    .also { airClearanceShape=it }
+                if (!MeshScanManager.contains(gateCenter,owner) || scene.convexCast(gateClearance,
+                        gateCenter+gateNormal*0.025f,gateRotation,gateNormal*-1f,0.05f,
+                        CollisionCastHitMode.ALL,mask,owner).results.isNotEmpty()) { reject("airGateClearance"); continue }
                 flatPatches++
                 // The player's release height can change while holding the paper. A low idle
                 // pose beside a desk does not establish the later flight path; real colliders
@@ -126,14 +156,18 @@ object LandingChallenge {
                     else -> 0.34f
                 }
                 target = Target(measuredCenter, radius, support.toSet(), orientation)
+                airPosition = gateCenter
+                airNormal = gateNormal
                 searchSummary = "surfaces=$surfaces flatPatches=$flatPatches supportMeshes=${support.size}"
-                showMarker(measuredCenter, radius, orientation)
-                GameState.landingTargetText = "落入金色圆环 · +8 金币"
-                updateDescription("真实网格平整落点，半径 %.0f 厘米，命中奖励 8 金币".format(radius * 100f))
+                showMarker(gateCenter,0.38f,gateRotation)
+                GameState.landingTargetText = "穿过金环 +8"
+                updateDescription("真实房间净空中的悬浮金环，直径76厘米；穿过奖励8金币，尚未穿过")
                 return true
             }
         }
+        }
         GameState.landingTargetText = ""
+        GameState.ringDirection = ""
         searchSummary = "surfaces=$surfaces flatPatches=$flatPatches rejected=$rejected; no measured flat target"
         updateDescription("当前已加载网格没有可用的平整落点")
         return false
@@ -144,17 +178,7 @@ object LandingChallenge {
         launchSpeed: Float = GameState.lastLaunchSpeed): Boolean {
         if (settled) return false
         settled = true
-        if (!com.example.spatialpaperplane.data.FlightGoals.isFirstThrow(flightDistance, launchSpeed)) return false
-        val current = target ?: return false
-        val delta = planePosition - current.position
-        val owner = GameplayManager.planeRoot
-        if (sqrt(delta.x * delta.x + delta.z * delta.z) > current.radius || abs(delta.y) > 0.22f) return false
-        val hit = owner.scene?.rayCast(planePosition + Vector3(0f, 0.05f, 0f), Vector3(0f, -1f, 0f),
-            0.35f, CollisionCastHitMode.NEAREST, CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), owner)
-            ?.results?.firstOrNull() ?: return false
-        val contact = current.orientation.conjugate().rotateVector(hit.position - current.position)
-        return MeshScanManager.isRoomMesh(hit.entity) && abs(contact.y) <= 0.035f &&
-            sqrt(contact.x * contact.x + contact.z * contact.z) <= current.radius
+        return passedThrough
     }
 
     fun nextTarget() {
@@ -165,6 +189,10 @@ object LandingChallenge {
 
     fun clearTarget() {
         target = null
+        airPosition = null
+        passedThrough = false
+        GameState.airRingCleared = false
+        GameState.ringDirection = ""
         marker?.destroy()
         marker = null
         GameState.landingTargetText = ""
@@ -174,7 +202,7 @@ object LandingChallenge {
     fun updateHint() {
         val current = target ?: return
         val camera = GameplayManager.cameraAnchor ?: return
-        val relative = camera.convertPositionFrom(current.position, GameplayManager.planeRoot)
+        val relative = camera.convertPositionFrom(airPosition ?: current.position, GameplayManager.planeRoot)
         val direction = when {
             relative.z > 0.1f -> "身后"
             relative.x < -0.35f -> "左侧"
@@ -184,7 +212,37 @@ object LandingChallenge {
         val plane = GameplayManager.getCurrentPlane()?.components?.get(
             com.example.spatialpaperplane.ecs.components.PaperPlaneComponent::class.java)
         val bonus = if (plane != null && !plane.isBeingHeld && !plane.hasHitMesh) plane.bounceCount * 4 else 0
-        GameState.landingTargetText = "金色圆环在$direction · +${8 + bonus} 金币"
+        GameState.ringDirection = direction
+        GameState.landingTargetText = if (passedThrough) "穿环成功 +${8+bonus}" else "$direction 金环 +${8+bonus}"
+    }
+
+    /** Called with the actual nose segment clipped before the nearest real furniture hit. */
+    fun sweep(plane: Entity,start: Vector3,end: Vector3) {
+        val center=airPosition ?: return
+        val comp=plane.components[com.example.spatialpaperplane.ecs.components.PaperPlaneComponent::class.java] ?: return
+        if ((com.example.spatialpaperplane.data.HandState.testInput && !enabledInSelfTest) ||
+            passedThrough || comp.isBeingHeld || comp.hasHitMesh || plane !== GameplayManager.getCurrentPlane() ||
+            !GameState.roomReady || !com.example.spatialpaperplane.data.FlightGoals.isFirstThrow(
+                GameState.currentDistance,GameState.lastLaunchSpeed)) return
+        if (!AirRingContact.crosses(start,end,center,airNormal,0.35f)) return
+        passedThrough=true
+        GameState.airRingCleared=true
+        GameState.status="✨ 穿环成功 +8"
+        AirRingFx.spawn(center,airNormal)
+        BankShotChallenge.onTarget(true)
+        updateDescription("已穿过悬浮金环，奖励在本轮结束时结算一次")
+    }
+
+    fun finishPassedThrough(): Boolean {
+        if (settled || !passedThrough) return false
+        settled=true
+        return true
+    }
+
+    fun animate(dt: Float) {
+        pulseTime+=dt.coerceIn(0f,0.05f)
+        val radius=0.38f*(1f+(if(passedThrough)0.10f else 0.035f)*(0.5f+0.5f*sin(pulseTime*3f)))
+        marker?.components?.get(TransformComponent::class.java)?.scaleVector=Vector3(radius,radius,radius)
     }
 
     private fun updateDescription(value: String) {
@@ -195,28 +253,35 @@ object LandingChallenge {
         marker?.destroy()
         val ringMesh = mesh ?: run {
             val vertices = ArrayList<Vector3>()
+            val normals = ArrayList<Vector3>()
             val indices = ArrayList<Int>()
-            repeat(48) { i ->
-                val a = i * 2f * Math.PI.toFloat() / 48
-                val b = (i + 1) * 2f * Math.PI.toFloat() / 48
-                val offset = vertices.size
-                vertices.addAll(listOf(Vector3(cos(a), 0f, sin(a)), Vector3(cos(b), 0f, sin(b)),
-                    Vector3(cos(a) * 0.88f, 0f, sin(a) * 0.88f), Vector3(cos(b) * 0.88f, 0f, sin(b) * 0.88f)))
-                indices.addAll(listOf(offset, offset + 2, offset + 1, offset + 1, offset + 2, offset + 3))
+            val major=64;val tube=12
+            repeat(major) { i ->
+                val a=i*2f*Math.PI.toFloat()/major
+                repeat(tube) { j ->
+                    val b=j*2f*Math.PI.toFloat()/tube
+                    val radius=0.92105f+0.06579f*cos(b)
+                    vertices.add(Vector3(cos(a)*radius,sin(b)*0.06579f,sin(a)*radius))
+                    normals.add(Vector3(cos(a)*cos(b),sin(b),sin(a)*cos(b)))
+                }
             }
-            MeshResource.createWithMeshModel(MeshModel(vertices, indices),
-                BoundingBox(Vector3.ZERO, Vector3(1f, 0.01f, 1f)), "LandingRing").also { it.toGlobal(); mesh = it }
+            repeat(major) { i ->repeat(tube) { j ->
+                val a=i*tube+j;val b=i*tube+(j+1)%tube
+                val c=((i+1)%major)*tube+j;val d=((i+1)%major)*tube+(j+1)%tube
+                indices.addAll(listOf(a,b,c,b,d,c))
+            } }
+            MeshResource.createWithMeshModel(MeshModel(vertices,indices,normals=normals),
+                BoundingBox(Vector3.ZERO,Vector3(1f,0.08f,1f)),"MetalAirRing").also { it.toGlobal(); mesh=it }
         }
         val ringMaterial = material ?: PhysicallyBasedMaterial.create().apply {
-            setBaseColor(Color4(1f, 0.75f, 0.12f, 1f))
-            setEmissiveColor(Color4(0.8f, 0.48f, 0.04f, 1f))
-            setMetallic(0f)
-            setRoughness(1f)
+            setBaseColor(Color4(1f,0.73f,0.23f,1f))
+            setMetallic(0.82f)
+            setRoughness(0.22f)
             setCullingMode(MaterialCullingMode.NONE)
             toGlobal()
         }.also { material = it }
         root.components[TransformComponent::class.java]?.apply {
-            this.position = position + orientation.rotateVector(Vector3(0f, 0.025f, 0f))
+            this.position = position
             quaternion = orientation
         }
         marker = ModelEntity(ringMesh, ringMaterial).apply {
@@ -226,11 +291,19 @@ object LandingChallenge {
         }
     }
 
+    internal fun hasPhysicalPresentation(): Boolean {
+        val m = material ?: return false
+        val emission=m.getEmissiveColor()
+        return mesh?.hasNormals()==true && m.getMetallic() >= 0.8f && m.getRoughness() in 0.15f..0.3f &&
+            (emission==Color4(0f,0f,0f,1f) || emission==Color4(0f,0f,0f,0f))
+    }
+
     fun reset() {
         clearTarget()
         mesh?.close(); mesh = null
         material?.close(); material = null
         clearanceShape?.close(); clearanceShape = null
+        airClearanceShape?.close(); airClearanceShape=null
         lastAttempt = 0L
         settled = false
         updateDescription("尚未准备真实落点")
@@ -240,6 +313,7 @@ object LandingChallenge {
 class LandingChallengeSystem : System() {
     private var hintTime = 0f
     override fun update(context: SceneUpdateContext) {
+        LandingChallenge.animate(context.deltaTime)
         if (!GameState.planeGrabbed && GameplayManager.getCurrentPlane()?.components
                 ?.get(com.example.spatialpaperplane.ecs.components.PaperPlaneComponent::class.java)?.isBeingHeld == true)
             LandingChallenge.prepare()

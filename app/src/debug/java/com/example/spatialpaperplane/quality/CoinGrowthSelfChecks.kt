@@ -33,16 +33,16 @@ internal object CoinGrowthSelfChecks {
                 GameState.coins == 120 && GameState.lifetimeCoins == 120 && GameState.unlockedPlanes.size == 3,
                 "Second aircraft evolution keeps all120 coins")
             val earned = GameState.recordFlight(0.5f, 3, true, 2)
-            record("landing-and-bounce-bonus-advance-growth", earned == 19 && GameState.lifetimeCoins == 139 &&
-                GameState.coins == 139, "Real score rules:3 base +8 target +8 bounce bonus")
+            record("landing-and-bounce-bonus-advance-growth", earned == 25 && GameState.lifetimeCoins == 145 &&
+                GameState.coins == 145, "Real score rules:3 base +1 distance +8 target +8 target trick +5 combo")
             val switched = GameplayManager.switchPlane(PlaneType.CLASSIC)
-            record("plane-switch-keeps-earned-growth", switched && GameState.lifetimeCoins == 139 &&
+            record("plane-switch-keeps-earned-growth", switched && GameState.lifetimeCoins == 145 &&
                 GameState.isUnlocked(PlaneType.JET), "Choosing an earlier plane cannot lose unlocked growth")
             record("legacy-manual-purchase-is-disabled", !GameState.tryUpgrade(Upgrade.THROW_FORCE) &&
-                GameState.coins == 139 && GameState.lifetimeCoins == 139, "No manual shop debit remains")
+                GameState.coins == 145 && GameState.lifetimeCoins == 145, "No manual shop debit remains")
             GameState.recordFlight(0f, 1)
             record("selected-earlier-plane-survives-later-reward", GameState.currentPlane == PlaneType.CLASSIC &&
-                GameState.lifetimeCoins == 140, "Only a newly reached aircraft milestone changes selection")
+                GameState.lifetimeCoins == 146, "Only a newly reached aircraft milestone changes selection")
             reset(0)
             GameState.recordFlight(0f, 400)
             record("large-reward-applies-all-earned-growth", GameState.currentPlane == PlaneType.JET &&
@@ -69,7 +69,7 @@ internal object CoinGrowthSelfChecks {
                 var velocity = ThrowMotion.launchVelocity(Vector3(0f,0.6f,-3f), planeType, GameState.throwForceMultiplier())
                 val initialSpeed = velocity.length()
                 var position = Vector3(0f,1.5f,0f)
-                repeat(720) {
+                repeat((GameConfig.PLANE_LIFETIME * 90).toInt()) {
                     if (position.y > 0f) {
                         val before = velocity
                         velocity = GlideMotion.velocity(before,planeType,GameState.glideBonus(),1f/90f)

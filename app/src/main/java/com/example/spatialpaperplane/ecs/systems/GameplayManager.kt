@@ -249,7 +249,7 @@ object GameplayManager {
         if (burstedPlanes.add(plane)) spawnCollisionBurst(fxRoot.convertPositionFrom(contactPosition, planeRoot))
         val earned = awardFlight(GameConfig.COINS_PER_HIT)
         GameState.lastFlightDistance = GameState.currentDistance
-        GameState.lastResult = "碰到家具 · +%d 金币".format(earned) + achievementText()
+        GameState.lastResult = "碰到房间物体 · +%d 金币".format(earned) + achievementText()
         GameState.status = GameState.lastResult
         Log.d(GameConfig.LOG_TAG, "Plane hit mesh: distance=${GameState.currentDistance} earned=$earned coins=${GameState.coins}")
         scheduleRespawn(plane)

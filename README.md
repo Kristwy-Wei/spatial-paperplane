@@ -30,7 +30,9 @@ APK 位于 `app/build/outputs/apk/internalScan/debug/` 与 `release/`。当前 M
 
 ## 验证与材料
 
-[验证摘要](quality/selftest/REPORT.md) · [离线路演排练](quality/competition/pitch/rehearsal.html) · [HUD 状态预览](quality/competition/pitch/hud-preview.html)
+[验证摘要](quality/selftest/REPORT.md) · [离线路演排练](quality/competition/pitch/rehearsal.html) · [HUD 状态预览](quality/competition/pitch/hud-preview.html) · [集中真人验收卡](quality/competition/pitch/HARDWARE_REHEARSAL.md)
+
+最终 Debug 通过 115/115 工程短回归，独立玩法候选完成 1801 秒、753 次连续投掷；最终交付只修改一处碰撞提示。Release 启动、原生商店返回、重启存档与安装哈希已核对。
 
 Debug 包包含合成手部输入的自测入口；Release 不包含该入口。在自己的真机完成房间准备后，可运行：
 

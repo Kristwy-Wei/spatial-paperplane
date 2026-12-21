@@ -7,58 +7,119 @@
       "label": "靠近飞机",
       "nativeOwner": "MainStage.kt/HudPanel",
       "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true
+      "covered": true,
+      "renderedBounds": {
+        "id": "approach",
+        "x": 32,
+        "y": 167.53125,
+        "width": 310,
+        "height": 202.875
+      }
     },
     {
       "id": "pinch",
       "label": "轻捏抓取",
       "nativeOwner": "MainStage.kt/HudPanel",
       "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true
+      "covered": true,
+      "renderedBounds": {
+        "id": "pinch",
+        "x": 366,
+        "y": 167.53125,
+        "width": 310,
+        "height": 202.875
+      }
     },
     {
       "id": "held",
       "label": "前甩松手",
       "nativeOwner": "MainStage.kt/HudPanel",
       "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true
+      "covered": true,
+      "renderedBounds": {
+        "id": "held",
+        "x": 700,
+        "y": 167.53125,
+        "width": 310,
+        "height": 202.875
+      }
     },
     {
       "id": "flight",
       "label": "自然滑翔",
       "nativeOwner": "MainStage.kt/HudPanel",
       "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true
+      "covered": true,
+      "renderedBounds": {
+        "id": "flight",
+        "x": 32,
+        "y": 394.40625,
+        "width": 310,
+        "height": 202.875
+      }
     },
     {
       "id": "success",
       "label": "挑战达成",
       "nativeOwner": "MainStage.kt/HudPanel",
       "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true
+      "covered": true,
+      "renderedBounds": {
+        "id": "success",
+        "x": 366,
+        "y": 394.40625,
+        "width": 310,
+        "height": 202.875
+      }
     },
     {
       "id": "all",
       "label": "刷新纪录",
       "nativeOwner": "MainStage.kt/HudPanel",
       "stateSource": "GameState.objectiveText + HandThrowSystem/GameplayManager status",
-      "covered": true
+      "covered": true,
+      "renderedBounds": {
+        "id": "all",
+        "x": 700,
+        "y": 394.40625,
+        "width": 310,
+        "height": 202.875
+      }
     },
     {
       "id": "help",
       "label": "帮助中的挑战说明",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "covered": true
+      "covered": true,
+      "renderedBounds": {
+        "id": "help",
+        "x": 32,
+        "y": 621.28125,
+        "width": 310,
+        "height": 451.875
+      }
     },
     {
       "id": "more",
       "label": "更多中的挑战进度",
       "nativeOwner": "MainStage.kt/HudPanel",
-      "covered": true
+      "covered": true,
+      "renderedBounds": {
+        "id": "more",
+        "x": 366,
+        "y": 621.28125,
+        "width": 310,
+        "height": 451.875
+      }
     }
   ],
   "unchangedSurfaces": [
     "Native upgrade shop"
   ],
-  "verificationLimit": "Web text/layout review only; actual SpatialUI rendering requires current device capture"
+  "verificationLimit": "Web text/layout review only; actual SpatialUI rendering requires current device capture",
+  "renderedViewport": [
+    1100,
+    1800
+  ],
+  "automaticRegionCount": 8
 }

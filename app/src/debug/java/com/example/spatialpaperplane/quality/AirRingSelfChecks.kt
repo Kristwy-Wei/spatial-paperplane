@@ -4,6 +4,8 @@ import com.example.spatialpaperplane.data.*
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
 import com.example.spatialpaperplane.ecs.systems.*
 import com.example.spatialpaperplane.manager.MeshScanManager
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
@@ -23,11 +25,46 @@ internal object AirRingSelfChecks {
         HandState.right=null;HandState.left=null
         GameplayManager.spawnPlane(forceRespawn=true)
         LandingChallenge.nextTarget()
-        val prepared=LandingChallenge.prepare(force=true)
+        var prepared=LandingChallenge.prepare(force=true)
+        if (!prepared) {
+            // A low desk-side spawn is not every legal release pose. Try measured,
+            // reachable raised poses without moving the HMD or changing room geometry.
+            val placement=checkNotNull(GameplayManager.getCurrentPlane()?.components?.get(TransformComponent::class.java))
+            val origin=placement.position
+            for (rise in listOf(0.20f,0.40f,0.55f)) {
+                val candidate=origin+Vector3(0f,rise,0f)
+                if (!MeshScanManager.contains(candidate,GameplayManager.planeRoot) ||
+                    !RoomFlightPath.clear(origin,candidate,0.03f)) continue
+                placement.position=candidate
+                if (LandingChallenge.prepare(force=true)) { prepared=true;break }
+            }
+            if (!prepared) placement.position=origin
+        }
         val center=checkNotNull(LandingChallenge.airPosition)
         val gateNormal=LandingChallenge.airNormal
-        record("air-ring-visible-above-measured-surface",prepared && center.y-LandingChallenge.target!!.position.y>=0.77f &&
-            MeshScanManager.contains(center,GameplayManager.planeRoot),"Upright76cm ring is78cm above the measured real patch")
+        val frame=LandingChallenge.root.getChildren().single()
+        val frameTx=checkNotNull(frame.components[TransformComponent::class.java])
+        val positions=checkNotNull(frame.components[ModelComponent::class.java]?.mesh).getPositions()
+        val opening=positions.toList().chunked(3).minOf {kotlin.math.sqrt(it[0]*it[0]+it[2]*it[2])}*frameTx.scaleVector.x
+        // Temporary native asset review only. Keep the real target and actual HMD pose intact.
+        val preview=checkNotNull(frame.clone(Entity.CloneOptions(recursive=true,shouldShareMaterialInstance=true)))
+        val camera=checkNotNull(GameplayManager.cameraAnchor)
+        GameplayManager.planeRoot.addChild(preview)
+        try {
+            preview.setName("DebugRingMaterialPreview")
+            preview.components[TransformComponent::class.java]?.apply {
+                position=GameplayManager.planeRoot.convertPositionFrom(Vector3(0f,-0.06f,-1.7f),camera)
+                quaternion=GameplayManager.planeRoot.convertRotationFrom(Quat(Vector3.UP,0.28f)*
+                    Quat(Vector3(1f,0f,0f),Math.PI.toFloat()*0.5f),camera)
+            }
+            delay(200)
+            record("air-ring-visible-above-measured-surface",prepared && center.y-LandingChallenge.target!!.position.y>=0.77f &&
+                MeshScanManager.contains(center,GameplayManager.planeRoot) && LandingChallenge.hasPhysicalPresentation() &&
+                kotlin.math.abs(opening-0.35f)<0.001f && frame.getChildren().single().getName()=="IvoryInnerBevel",
+                "Actual measured76cm frame,70cm clear opening, satin champagne and unlit ivory inner bevel")
+            delay(6000)
+            check((frameTx.scaleVector-Vector3(0.38f,0.38f,0.38f)).length()<0.001f) {"Idle ring changed physical scale"}
+        } finally {preview.destroy()}
         val plane=checkNotNull(GameplayManager.getCurrentPlane())
         val comp=checkNotNull(plane.components[PaperPlaneComponent::class.java])
         val tx=checkNotNull(plane.components[TransformComponent::class.java])
@@ -43,9 +80,9 @@ internal object AirRingSelfChecks {
         val crossed=withTimeoutOrNull(1500) { while(!LandingChallenge.passedThrough && !comp.hasHitMesh)delay(5);true }==true
         record("native-flight-through-air-ring-triggers-feedback",crossed && LandingChallenge.passedThrough && GameState.airRingCleared && !comp.hasHitMesh,
             "Actual clipped FlightSystem nose path; passed=${LandingChallenge.passedThrough}; end=${comp.endReason}")
-        record("air-ring-success-has-gold-waves-rays-and-spatial-chime",AirRingFx.count()>0 && AirRingFx.rayCount()==36 &&
+        record("air-ring-success-has-folded-confetti-and-spatial-chime",AirRingFx.count()>0 && AirRingFx.rayCount()==36 && AirRingFx.waveCount()==1 &&
             AirRingFx.lastAudioValid && AirRingFx.lastAudioPosition?.let {(it-center).length()<0.001f}==true && AirRingFx.purelyVisual(),
-            "Two golden shockwaves,36 light rays and valid native spatial chime; no colliders")
+            "One thin amber wave,36 warm paper folds and valid native spatial chime; no colliders")
         GameState.challengeIndex=FlightGoals.count
         val coins=GameState.coins;val hits=GameState.landingHits
         val expected=1+FlightRewards.distanceCoins(GameState.currentDistance)+8

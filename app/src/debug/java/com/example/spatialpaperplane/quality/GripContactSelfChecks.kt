@@ -32,12 +32,19 @@ internal object GripContactSelfChecks {
                 val ap = point - a; val normal = Vector3.cross(ab, ac)
                 if (normal.length() < 1e-9f || abs(Vector3.dot(ap, normal)) / normal.length() > 0.00002f)
                     return@any false
-                val aa = Vector3.dot(ab, ab); val bb = Vector3.dot(ac, ac); val cross = Vector3.dot(ab, ac)
-                val denominator = aa * bb - cross * cross
-                if (abs(denominator) < 1e-18f) return@any false
-                val u = (Vector3.dot(ap, ab) * bb - Vector3.dot(ap, ac) * cross) / denominator
-                val v = (Vector3.dot(ap, ac) * aa - Vector3.dot(ap, ab) * cross) / denominator
-                u >= -0.0001f && v >= -0.0001f && u + v <= 1.0001f
+                // Cross-product areas avoid cancellation for the classic's very thin keel.
+                // At a shared edge, use the same physical20 micrometer tolerance as the face.
+                val area = Vector3.dot(normal, normal)
+                val u = Vector3.dot(Vector3.cross(ap, ac), normal) / area
+                val v = Vector3.dot(Vector3.cross(ab, ap), normal) / area
+                if (u >= 0f && v >= 0f && u + v <= 1f) return@any true
+                fun edgeDistance(from: Vector3, to: Vector3): Float {
+                    val edge = to - from
+                    val square = Vector3.dot(edge, edge)
+                    val t = if (square > 0f) (Vector3.dot(point - from, edge) / square).coerceIn(0f, 1f) else 0f
+                    return (point - (from + edge * t)).length()
+                }
+                minOf(edgeDistance(a, a + ab), edgeDistance(a, a + ac), edgeDistance(a + ab, a + ac)) <= 0.00002f
             }
         }
     }
@@ -60,9 +67,13 @@ internal object GripContactSelfChecks {
                 for (pose in listOf(Quat(Vector3.UP, 0.65f), Quat(Vector3(1f, 0f, 0f), 0.9f),
                     Quat(Vector3(0f, 0f, 1f), -1.1f),
                     Quat(Vector3.UP, -0.4f) * Quat(Vector3(1f, 0f, 0f), -0.5f) * Quat(Vector3(0f, 0f, 1f), 0.7f))) {
-                    val tips = palm + pose.rotateVector(point - palm)
-                    repeat(8) { SyntheticHands.feedHand(tips, true, true, palmRotation = pose,
-                        palmLocal = palm); delay(16) }
+                    var tips=point
+                    repeat(8) { i ->
+                        val movingPalm=palm+Vector3(0.012f,0.008f,0f)*i.toFloat()
+                        tips=movingPalm+pose.rotateVector(point-palm+Vector3(0.025f,0f,0f))
+                        SyntheticHands.feedHand(tips, true, true, palmRotation = pose,
+                            palmLocal = movingPalm,pinchStrength=0.25f); delay(16)
+                    }
                     val desired = pose * initial
                     attached = attached && GameplayManager.getCurrentPlane() === plane && comp.isBeingHeld &&
                         (plane.convertPositionTo(grip, GameplayManager.planeRoot) - tips).length() < 0.002f &&
@@ -71,7 +82,7 @@ internal object GripContactSelfChecks {
                             desired.rotateVector(Vector3(0f, 0f, -1f))) > 0.999f && comp.velocity == Vector3.ZERO
                 }
                 record("${type.name.lowercase()}-real-contact-follows-pitch-roll-yaw", attached,
-                    "Four deliberate wrist poses keep the scaled model contact within2mm; no flight impulse")
+                    "Four wrist poses with relaxed39mm pinch and fast palm translation keep contact within2mm; no flight impulse")
             }
             GameplayManager.spawnPlane(forceRespawn = true)
             val plane = checkNotNull(GameplayManager.getCurrentPlane())
@@ -80,12 +91,12 @@ internal object GripContactSelfChecks {
             val point = tx.position; val palm = point - Vector3(0f, 0.07f, -0.04f)
             repeat(9) { SyntheticHands.feedHand(point, true, true, palmLocal = palm); delay(16) }
             val before = HandThrowSystem.releaseDiagnostics().size
-            repeat(8) { SyntheticHands.feedHand(point + Vector3(0.025f, 0.02f, 0f), true, true,
-                palmLocal = palm, pinchStrength = 0.25f); delay(16) }
+            repeat(2) { SyntheticHands.feedHand(point + Vector3(0.025f, 0.02f, 0f), true, true,
+                palmLocal = palm, pinchStrength = 0.05f); delay(16) }
             val contact = plane.convertPositionTo(GeneratedPlaneModels.gripPosition(comp.planeType), GameplayManager.planeRoot)
-            record("opening-finger-flex-keeps-last-closed-model-contact", comp.isBeingHeld &&
+            record("clear-opening-keeps-last-held-model-contact", comp.isBeingHeld &&
                 (contact - point).length() < 0.002f && HandThrowSystem.releaseDiagnostics().size == before,
-                "Relaxed finger opening keeps the last closed contact in palm space instead of pulling the model")
+                "Two distinct clear-opening frames retain contact without completing a release")
             repeat(8) { SyntheticHands.feedHand(point, true, true, palmLocal = palm); delay(16) }
             record("closing-fingers-restores-current-model-contact", comp.isBeingHeld &&
                 (plane.convertPositionTo(GeneratedPlaneModels.gripPosition(comp.planeType), GameplayManager.planeRoot) - point).length() < 0.002f &&

@@ -34,8 +34,8 @@ internal object LandingSelfChecks {
         record("gold-ring-marker-has-no-virtual-collider",LandingChallenge.root.getChildrenCount()==1 &&
             LandingChallenge.root.getChildren().none {it.components[CollisionComponent::class.java]!=null},
             "Metal ring is a flight target; all obstacles remain actual room Mesh")
-        record("gold-ring-is-smooth-metal-without-idle-emission",LandingChallenge.hasPhysicalPresentation(),
-            "Native normals, metallic0.82, roughness0.22, zero idle emission; MR environment supplies lighting")
+        record("gold-ring-is-satin-metal-without-idle-emission",LandingChallenge.hasPhysicalPresentation(),
+            "Native bevel normals, satin champagne metal and warm ivory coating, zero idle emission; actual MR lighting")
         LandingChallenge.beginFlight()
         record("floor-contact-alone-does-not-award-gold-ring",!LandingChallenge.settle(target.position+Vector3(0f,0.05f,0f),1f,1f),
             "A floor contact near the old marker cannot award an unseen goal")

@@ -4,6 +4,7 @@ import com.example.spatialpaperplane.data.*
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
 import com.example.spatialpaperplane.ecs.entities.GeneratedPlaneModels
 import com.example.spatialpaperplane.ecs.systems.*
+import com.example.spatialpaperplane.manager.MeshScanManager
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
@@ -17,7 +18,14 @@ internal object GripSelfChecks {
         val plane=checkNotNull(GameplayManager.getCurrentPlane())
         val tx=checkNotNull(plane.components[TransformComponent::class.java])
         val comp=checkNotNull(plane.components[PaperPlaneComponent::class.java])
-        val start=tx.position
+        val directions=listOf(Vector3(0f,0f,-1f),Vector3(1f,0f,0f),Vector3(-1f,0f,0f),
+            Vector3(0f,0f,1f),Vector3.UP)
+        val origin=tx.position
+        val start=listOf(0f,0.20f,0.40f,0.55f).map {origin+Vector3(0f,it,0f)}.first { point ->
+            MeshScanManager.contains(point,GameplayManager.planeRoot) &&
+                directions.any {RoomFlightPath.clear(point,point+it*0.30f,0.03f)}
+        }
+        tx.position=start
         val startForward=tx.quaternion.rotateVector(Vector3(0f,0f,-1f))
         fun contact() = plane.convertPositionTo(GeneratedPlaneModels.gripPosition(comp.planeType),GameplayManager.planeRoot)
         fun feed(point: Vector3,closed: Boolean=true,rotation: Quat=Quat.identity()) {
@@ -47,7 +55,7 @@ internal object GripSelfChecks {
             repeat(10) {i ->feed(start,rotation=Quat(Vector3.UP,if(i%2==0)-0.015f else 0.015f));delay(16)}
             record("small-wrist-noise-does-not-swing-the-aircraft",Vector3.dot(before,tx.quaternion.rotateVector(Vector3(0f,0f,-1f)))>0.998f,
                 "Small tracked yaw disturbances remain below a few degrees")
-            val direction=listOf(Vector3(0f,0f,-1f),Vector3(1f,0f,0f),Vector3(-1f,0f,0f)).first {
+            val direction=directions.first {
                 RoomFlightPath.clear(start,start+it*0.30f,0.03f)
             }
             repeat(6) {i ->feed(start+direction*((i+1)*0.035f));delay(16)}

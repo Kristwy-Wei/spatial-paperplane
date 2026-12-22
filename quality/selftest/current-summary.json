@@ -1,29 +1,45 @@
 {
   "date": "2026-12-22",
   "sdkBom": "6.2.8",
-  "scope": "Actual fuselage contact, rigid wrist grip and deliberate release for all five aircraft",
+  "scope": "Moving relaxed-pinch contact and coherent warm gold-ring appearance",
   "scopedChecks": {
+    "passed": 35,
+    "total": 35,
+    "groups": [
+      "hand grip and deliberate release",
+      "five native aircraft contacts under relaxed pinch and rapid movement",
+      "ring geometry, real passage, audio and one-time reward"
+    ]
+  },
+  "previousRingAppearanceScope": {
     "passed": 106,
-    "total": 106
+    "total": 106,
+    "beforeRelaxedPinchCorrection": true
   },
   "fullShortChecks": {
-    "passed": 362,
-    "total": 368,
-    "failed": 6,
-    "gap": "No qualifying connected balloon route at the current real-room pose; geometric constraints retained"
+    "executedForCurrentCandidate": false,
+    "previousCandidatePassed": 362,
+    "previousCandidateTotal": 368,
+    "gap": "Six connected-route checks without a qualifying corridor in the earlier room pose"
+  },
+  "broaderAttempt": {
+    "passed": 75,
+    "executed": 80,
+    "complete": false,
+    "gap": "Four furniture bank-shot checks had no measured suitable target; old throw fixture aborted. Measured release fixture corrected and affected35 checks rerun."
   },
   "independentSourceInputs": 112,
   "runtimeEntriesCompared": {
     "debug": 409,
     "release": 405
   },
-  "releaseHash": "6433e65a00941043bc83cf8fdf018d408119c591720b8a3ead20036caa82d031",
+  "releaseHash": "a949215b5326a63fa18db38654f3ae97a08dc8fde51762b8df80a639fb95a2b9",
   "releaseMenusAndRestartPassed": true,
   "playerProgressPreserved": true,
   "runtimeOwners": 5,
   "runtimeAuditErrors": 0,
+  "humanDynamicHandFollowing": "not certified by synthetic input",
   "appFps": "unavailable",
-  "humanGripPerception": "not certified by synthetic checks",
   "longSoak": "deferred",
   "formalSubmissionPerformed": false
 }

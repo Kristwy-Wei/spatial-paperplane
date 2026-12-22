@@ -40,11 +40,12 @@ object LandingChallenge {
     var passedThrough = false
         private set
     internal var enabledInSelfTest = false
-    private var pulseTime = 0f
     private var airClearanceShape: ShapeResource? = null
     private var marker: Entity? = null
     private var mesh: MeshResource? = null
     private var material: PhysicallyBasedMaterial? = null
+    private var innerMesh: MeshResource? = null
+    private var innerMaterial: PhysicallyBasedMaterial? = null
     private var clearanceShape: ShapeResource? = null
     private var lastAttempt = 0L
     private var nextBearing = 0
@@ -239,69 +240,86 @@ object LandingChallenge {
         return true
     }
 
-    fun animate(dt: Float) {
-        pulseTime+=dt.coerceIn(0f,0.05f)
-        val radius=0.38f*(1f+(if(passedThrough)0.10f else 0.035f)*(0.5f+0.5f*sin(pulseTime*3f)))
-        marker?.components?.get(TransformComponent::class.java)?.scaleVector=Vector3(radius,radius,radius)
-    }
-
     private fun updateDescription(value: String) {
         root.components[AccessibilityComponent::class.java]?.value = value
     }
 
     private fun showMarker(position: Vector3, radius: Float, orientation: Quat) {
         marker?.destroy()
-        val ringMesh = mesh ?: run {
+        if (mesh == null) {
             val vertices = ArrayList<Vector3>()
             val normals = ArrayList<Vector3>()
             val indices = ArrayList<Int>()
-            val major=64;val tube=12
+            val innerIndices = ArrayList<Int>()
+            // A thin, bevelled frame: 76cm outside, 70cm clear opening, 1.5cm depth.
+            val profile = listOf(1f to -0.01f, 1f to 0.01f, 0.992f to 0.02f,
+                0.92905f to 0.02f, 0.92105f to 0.01f, 0.92105f to -0.01f,
+                0.92905f to -0.02f, 0.992f to -0.02f)
+            val major=96
             repeat(major) { i ->
                 val a=i*2f*Math.PI.toFloat()/major
-                repeat(tube) { j ->
-                    val b=j*2f*Math.PI.toFloat()/tube
-                    val radius=0.92105f+0.06579f*cos(b)
-                    vertices.add(Vector3(cos(a)*radius,sin(b)*0.06579f,sin(a)*radius))
-                    normals.add(Vector3(cos(a)*cos(b),sin(b),sin(a)*cos(b)))
+                val b=(i+1)*2f*Math.PI.toFloat()/major
+                repeat(profile.size) { j ->
+                    val from=profile[j];val to=profile[(j+1)%profile.size]
+                    val dr=to.first-from.first;val dy=to.second-from.second
+                    val length=sqrt(dr*dr+dy*dy)
+                    val base=vertices.size
+                    for ((angle,p) in listOf(a to from,a to to,b to from,b to to)) {
+                        vertices.add(Vector3(cos(angle)*p.first,p.second,sin(angle)*p.first))
+                        normals.add(Vector3(cos(angle)*dy/length,-dr/length,sin(angle)*dy/length))
+                    }
+                    // The inner bevel is warm ivory, a narrow finish on the same physical frame.
+                    val faces=if(j in 3..5)innerIndices else indices
+                    faces.addAll(listOf(base,base+1,base+2,base+2,base+1,base+3))
                 }
             }
-            repeat(major) { i ->repeat(tube) { j ->
-                val a=i*tube+j;val b=i*tube+(j+1)%tube
-                val c=((i+1)%major)*tube+j;val d=((i+1)%major)*tube+(j+1)%tube
-                indices.addAll(listOf(a,b,c,b,d,c))
-            } }
             MeshResource.createWithMeshModel(MeshModel(vertices,indices,normals=normals),
-                BoundingBox(Vector3.ZERO,Vector3(1f,0.08f,1f)),"MetalAirRing").also { it.toGlobal(); mesh=it }
+                BoundingBox(Vector3.ZERO,Vector3(1f,0.025f,1f)),"ChampagneAirRing").also { it.toGlobal(); mesh=it }
+            MeshResource.createWithMeshModel(MeshModel(vertices,innerIndices,normals=normals),
+                BoundingBox(Vector3.ZERO,Vector3(1f,0.025f,1f)),"IvoryAirRingBevel").also { it.toGlobal(); innerMesh=it }
         }
         val ringMaterial = material ?: PhysicallyBasedMaterial.create().apply {
-            setBaseColor(Color4(1f,0.73f,0.23f,1f))
-            setMetallic(0.82f)
-            setRoughness(0.22f)
+            setBaseColor(Color4(0.90f,0.76f,0.48f,1f))
+            setMetallic(0.68f)
+            setRoughness(0.38f)
+            setEmissiveColor(Color4(0f,0f,0f,1f))
             setCullingMode(MaterialCullingMode.NONE)
             toGlobal()
         }.also { material = it }
+        val bevelMaterial = innerMaterial ?: PhysicallyBasedMaterial.create().apply {
+            setBaseColor(Color4(0.97f,0.92f,0.80f,1f))
+            setMetallic(0.05f);setRoughness(0.52f)
+            setEmissiveColor(Color4(0f,0f,0f,1f))
+            setCullingMode(MaterialCullingMode.NONE);toGlobal()
+        }.also { innerMaterial=it }
         root.components[TransformComponent::class.java]?.apply {
             this.position = position
             quaternion = orientation
         }
-        marker = ModelEntity(ringMesh, ringMaterial).apply {
+        marker = ModelEntity(checkNotNull(mesh), ringMaterial).apply {
             setName("MeasuredSurfaceLandingRing")
             components[TransformComponent::class.java]?.scaleVector = Vector3(radius, radius, radius)
+            addChild(ModelEntity(checkNotNull(innerMesh),bevelMaterial).apply {setName("IvoryInnerBevel")})
             root.addChild(this)
         }
     }
 
     internal fun hasPhysicalPresentation(): Boolean {
         val m = material ?: return false
-        val emission=m.getEmissiveColor()
-        return mesh?.hasNormals()==true && m.getMetallic() >= 0.8f && m.getRoughness() in 0.15f..0.3f &&
-            (emission==Color4(0f,0f,0f,1f) || emission==Color4(0f,0f,0f,0f))
+        val ivory=innerMaterial ?: return false
+        val emission=m.getEmissiveColor();val innerEmission=ivory.getEmissiveColor()
+        return mesh?.hasNormals()==true && innerMesh?.hasNormals()==true &&
+            m.getMetallic() in 0.55f..0.8f && m.getRoughness() in 0.3f..0.5f &&
+            ivory.getMetallic()<0.1f && ivory.getRoughness()>0.4f &&
+            emission==Color4(0f,0f,0f,1f) && innerEmission==Color4(0f,0f,0f,1f)
     }
 
     fun reset() {
         clearTarget()
         mesh?.close(); mesh = null
         material?.close(); material = null
+        innerMesh?.close();innerMesh=null
+        innerMaterial?.close();innerMaterial=null
         clearanceShape?.close(); clearanceShape = null
         airClearanceShape?.close(); airClearanceShape=null
         lastAttempt = 0L
@@ -313,7 +331,6 @@ object LandingChallenge {
 class LandingChallengeSystem : System() {
     private var hintTime = 0f
     override fun update(context: SceneUpdateContext) {
-        LandingChallenge.animate(context.deltaTime)
         if (!GameState.planeGrabbed && GameplayManager.getCurrentPlane()?.components
                 ?.get(com.example.spatialpaperplane.ecs.components.PaperPlaneComponent::class.java)?.isBeingHeld == true)
             LandingChallenge.prepare()

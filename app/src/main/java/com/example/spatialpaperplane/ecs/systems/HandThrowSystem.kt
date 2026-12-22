@@ -204,7 +204,11 @@ class HandThrowSystem : System() {
         }
         // Closed tips place the aircraft; opening preserves the latest closed contact.
         // Keep fingertip shape changes out of the separate palm-based motion fit.
-        fingersOpening = pinch <= 0.6f
+        val tipReach = ((hand.joint(HandJoint.Index.THUMB_TIP).position +
+            hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f - palm.position).length()
+        // Relaxing a grip is still holding: keep following the current tips until
+        // clear opening. Reject an anatomically impossible tip jump from visual contact.
+        fingersOpening = pinch <= GameConfig.PINCH_RELEASE_THRESHOLD || tipReach > 0.22f
         if (!fingersOpening) {
             visualGripInPalm = palm.rotation.conjugate().rotateVector(
                 (hand.joint(HandJoint.Index.THUMB_TIP).position +

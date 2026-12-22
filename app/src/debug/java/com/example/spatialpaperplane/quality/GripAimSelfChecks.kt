@@ -26,8 +26,8 @@ internal object GripAimSelfChecks {
         }
         record("grab-keeps-offset-and-rigid-pose", GameplayManager.getCurrentPlane() === offsetPlane &&
             (offsetTx.quaternion.conjugate().rotateVector(offsetTx.position-movedGrip)-capturedGripOffset).length()<0.003f &&
-            Vector3.dot(offsetTx.quaternion.rotateVector(Vector3.UP),Vector3.UP)>0.9f,
-            "Wrist roll does not overturn the paper; the fixed near-center grip stays attached")
+            Vector3.dot(offsetTx.quaternion.rotateVector(Vector3.UP),roll.rotateVector(Vector3.UP))>0.999f,
+            "Deliberate wrist roll rotates the whole paper while keeping the model contact attached")
         GameplayManager.spawnPlane(forceRespawn = true)
         val aimingPlane = checkNotNull(GameplayManager.getCurrentPlane())
         val aimingTx = checkNotNull(aimingPlane.components[TransformComponent::class.java])
@@ -45,11 +45,10 @@ internal object GripAimSelfChecks {
             repeat(8) { SyntheticHands.feedHand(palmCenter + pose.rotateVector(pinchOffset),true,true,
                 palmRotation=pose,palmLocal=palmCenter);delay(16) }
             rigidAim = rigidAim && GameplayManager.getCurrentPlane() === aimingPlane &&
-                kotlin.math.abs(aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f)).y)<0.36f &&
-                Vector3.dot(aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f)),pose.rotateVector(expectedAim))>0.94f
+                Vector3.dot(aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f)),pose.rotateVector(expectedAim))>0.999f
         }
-        record("held-nose-follows-wrist-heading-with-comfortable-pitch", rigidAim,
-            "Actual ECS heading follows deliberate yaw while held pitch remains within comfortable limits")
+        record("held-nose-follows-all-three-wrist-axes", rigidAim,
+            "Actual ECS heading follows deliberate yaw, pitch and roll without flattening the grip")
         val steadyPose = poses.last()
         val steadyNose = aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f))
         repeat(10) { SyntheticHands.feedHand(palmCenter + steadyPose.rotateVector(pinchOffset),true,true,

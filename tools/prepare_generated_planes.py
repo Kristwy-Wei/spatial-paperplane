@@ -17,6 +17,35 @@ import trimesh
 HALF_SPAN = {"CLASSIC": 0.35, "GLIDER": 0.43, "JET": 0.24, "FLYING_WING": 0.40, "CRUISER": 0.32}
 
 
+def grip_surface(scene):
+    """Intersect the actual fixed fuselage underside, away from animated wings."""
+    nodes = [node for node in scene.graph.nodes_geometry if str(node).startswith("GeneratedBody")]
+    triangles = np.concatenate([
+        trimesh.transform_points(scene.geometry[scene.graph[node][1]].vertices,
+                                 scene.graph[node][0])[scene.geometry[scene.graph[node][1]].faces]
+        for node in nodes])
+    target = np.array([0.0, 0.04])  # Center spine, slightly aft of the airframe center.
+    projected = triangles[:, :, [0, 2]]
+    a = projected[:, 0]
+    v, w, d = projected[:, 1] - a, projected[:, 2] - a, target - a
+    denominator = v[:, 0] * w[:, 1] - w[:, 0] * v[:, 1]
+    valid = np.abs(denominator) > 1e-10
+    u, q = np.zeros(len(triangles)), np.zeros(len(triangles))
+    u[valid] = (d[valid, 0] * w[valid, 1] - w[valid, 0] * d[valid, 1]) / denominator[valid]
+    q[valid] = (v[valid, 0] * d[valid, 1] - d[valid, 0] * v[valid, 1]) / denominator[valid]
+    inside = valid & (u >= -1e-6) & (q >= -1e-6) & (u + q <= 1 + 1e-6)
+    weights = np.stack([1 - u - q, u, q], axis=1)
+    points = (triangles * weights[:, :, None]).sum(axis=1)
+    candidates = np.flatnonzero(inside)
+    if not len(candidates):
+        raise ValueError("No real fuselage surface at the central grip")
+    index = candidates[np.argmin(points[candidates, 1])]
+    return {"normalizedGripPoint": points[index].tolist(),
+            "gripSurfaceProof": {"group": "GeneratedBody", "triangle": triangles[index].tolist(),
+                                 "barycentric": weights[index].tolist(),
+                                 "method": "lowest actual fuselage triangle at x=0, z=0.04"}}
+
+
 def prepare(source, output, plane_type, nose):
     scene = trimesh.load(source, force="scene", process=False)
     bounds = np.asarray(scene.bounds)
@@ -159,6 +188,7 @@ def prepare(source, output, plane_type, nose):
               "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"}
     if orientation_proof is not None:
         report["orientationProof"] = orientation_proof
+    report.update(grip_surface(exported))
     output.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n")
     return report
 

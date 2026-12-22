@@ -8,6 +8,7 @@ import com.example.spatialpaperplane.data.GameState
 import com.example.spatialpaperplane.data.HandState
 import com.example.spatialpaperplane.manager.MeshScanManager
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
+import com.example.spatialpaperplane.ecs.entities.GeneratedPlaneModels
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.SceneUpdateContext
 import com.pico.spatial.core.ecs.System
@@ -25,11 +26,10 @@ class HandThrowSystem : System() {
     private var grabbingRight: Boolean? = null
     private var lastSeen = 0L
     private var gripRotationInPalm = Quat.identity()
-    private var gripOffset = Vector3.ZERO
+    private var localGripPoint = Vector3.ZERO
     private var lastDiagnosticNs = 0L
     private var lastDiagnosticReason = ""
     private var fingersOpening = false
-    private var gripInPalm = Vector3.ZERO
     private var visualGripInPalm = Vector3.ZERO
     private var previousGripPoint: Sample? = null
     private var candidateRight: Boolean? = null
@@ -175,17 +175,18 @@ class HandThrowSystem : System() {
             candidateRight = null; candidateFrames = 0; openStartNs = 0L
             history.clear()
             fingersOpening = false
-            gripInPalm = palm.rotation.conjugate().rotateVector(
+            visualGripInPalm = palm.rotation.conjugate().rotateVector(
                 (hand.joint(HandJoint.Index.THUMB_TIP).position +
                     hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f - palm.position)
-            visualGripInPalm = gripInPalm
             previousGripPoint = null
             // Preserve the visible nose at contact; wrist changes rotate this fixed grip.
             // A palm-to-fingertip vector must not snap the aircraft sideways on acquisition.
             gripRotationInPalm = palm.rotation.conjugate() * root.convertRotationTo(tx.quaternion, null)
-            // A single, near-center grip avoids the long lever arm from pinching a wing.
-            gripOffset = Vector3(0f,-0.01f,0.015f)
-            tx.position = pinchPosition + tx.quaternion.rotateVector(gripOffset)
+            // Place the actual fixed fuselage surface between the tips, including root scale.
+            val modelGrip = GeneratedPlaneModels.gripPosition(comp.planeType)
+            localGripPoint = Vector3(modelGrip.x * tx.scaleVector.x, modelGrip.y * tx.scaleVector.y,
+                modelGrip.z * tx.scaleVector.z)
+            tx.position = pinchPosition - tx.quaternion.rotateVector(localGripPoint)
             GameplayManager.onPlaneGrabbed(plane)
             if (wasFlying) GameState.status = "接住了 · 再甩手，继续接力飞行"
             Log.d(GameConfig.LOG_TAG, "Grab detected: right=$right position=$pinchPosition")
@@ -238,11 +239,10 @@ class HandThrowSystem : System() {
                 (GameConfig.VELOCITY_SAMPLE_WINDOW * 1_000_000_000L).toLong()) history.removeFirst()
         }
         if (coherent) {
-            // Keep translation immediate, but suppress small wrist rotation noise and
-            // steep held-paper pitch. The measured release velocity is unchanged.
-            tx.quaternion = GripAim.comfortable(tx.quaternion,
-                root.convertRotationFrom(palm.rotation * gripRotationInPalm, null),context.deltaTime)
-            tx.position = visualGripPoint + tx.quaternion.rotateVector(gripOffset)
+            // A held airframe is rigid in the palm: preserve all three rotation axes.
+            // Flattening pitch/roll makes it rotate through the player's fingers.
+            tx.quaternion = root.convertRotationFrom(palm.rotation * gripRotationInPalm, null)
+            tx.position = visualGripPoint - tx.quaternion.rotateVector(localGripPoint)
             val measured=ThrowMotion.estimateVelocity(history.map {ThrowMotion.Sample(it.position,it.time)})
             AimGuide.publishHandVelocity(ThrowMotion.launchVelocity(measured,comp.planeType,GameState.throwForceMultiplier()),frameTime)
         }

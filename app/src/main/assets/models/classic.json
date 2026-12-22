@@ -50,5 +50,36 @@
     ]
   },
   "origin": "https://3d.bytedance.net/generate/agent",
-  "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"
+  "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor",
+  "normalizedGripPoint": [
+    1.1713543975557076e-20,
+    -0.019701719625366657,
+    0.04000000000000002
+  ],
+  "gripSurfaceProof": {
+    "group": "GeneratedBody",
+    "triangle": [
+      [
+        -0.00013374084664974362,
+        -0.004988084081560373,
+        -0.15493088960647583
+      ],
+      [
+        -3.912881921806344e-20,
+        -0.005014629568904638,
+        -0.15493163466453552
+      ],
+      [
+        -1.010827827107327e-19,
+        -0.02215222828090191,
+        0.07252391427755356
+      ]
+    ],
+    "barycentric": [
+      -7.771561172376096e-16,
+      0.14299019931069876,
+      0.857009800689302
+    ],
+    "method": "lowest actual fuselage triangle at x=0, z=0.04"
+  }
 }

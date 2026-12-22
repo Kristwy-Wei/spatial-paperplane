@@ -1,21 +1,23 @@
 {
   "date": "2026-12-22",
   "sdkBom": "6.2.8",
-  "scope": "five aircraft, stable grip, deliberate release and unlock celebration",
+  "scope": "Actual fuselage contact, rigid wrist grip and deliberate release for all five aircraft",
   "scopedChecks": {
-    "passed": 94,
-    "total": 94
+    "passed": 106,
+    "total": 106
   },
   "fullShortChecks": {
-    "passed": 356,
-    "total": 356
+    "passed": 362,
+    "total": 368,
+    "failed": 6,
+    "gap": "No qualifying connected balloon route at the current real-room pose; geometric constraints retained"
   },
   "independentSourceInputs": 112,
   "runtimeEntriesCompared": {
     "debug": 409,
     "release": 405
   },
-  "releaseHash": "b23bc85dbc3d2a25708f2f4823c95f76ebf1cf877bbb4bb336640317e4daec51",
+  "releaseHash": "6433e65a00941043bc83cf8fdf018d408119c591720b8a3ead20036caa82d031",
   "releaseMenusAndRestartPassed": true,
   "playerProgressPreserved": true,
   "runtimeOwners": 5,

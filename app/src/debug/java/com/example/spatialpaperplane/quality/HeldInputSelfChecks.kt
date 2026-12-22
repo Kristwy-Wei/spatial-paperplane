@@ -3,6 +3,7 @@ package com.example.spatialpaperplane.quality
 import android.os.SystemClock
 import com.example.spatialpaperplane.data.*
 import com.example.spatialpaperplane.ecs.components.*
+import com.example.spatialpaperplane.ecs.entities.GeneratedPlaneModels
 import com.example.spatialpaperplane.ecs.systems.*
 import com.example.spatialpaperplane.manager.MeshScanManager
 import com.pico.spatial.core.ecs.TransformComponent
@@ -122,7 +123,9 @@ internal object HeldInputSelfChecks {
             pinchStrength = 0.5f, palmLocal = openingPalm)
         delay(25)
         record("opening-hand-motion-keeps-paper-attached", (openingTx.position - openingBefore).length() > 0.02f &&
-            (openingTx.position-openingTx.quaternion.rotateVector(Vector3(0f,-0.01f,0.015f))-openingPalm).length()<0.003f, "Palm advances while fingertips change shape by 2 meters")
+            (openingPlane.convertPositionTo(GeneratedPlaneModels.gripPosition(
+                checkNotNull(openingPlane.components[PaperPlaneComponent::class.java]).planeType),root)-openingPalm).length()<0.003f,
+            "The actual fuselage contact advances with the palm while fingertips change shape by2 meters")
         // Keep a measured1.8m/s palm motion through several opening frames. Fixed
         // positions plus coroutine delays did not establish the asserted input speed.
         val openingMotionStart = SystemClock.elapsedRealtimeNanos()

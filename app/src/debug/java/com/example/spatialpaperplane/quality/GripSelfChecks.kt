@@ -2,6 +2,7 @@ package com.example.spatialpaperplane.quality
 
 import com.example.spatialpaperplane.data.*
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
+import com.example.spatialpaperplane.ecs.entities.GeneratedPlaneModels
 import com.example.spatialpaperplane.ecs.systems.*
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Quat
@@ -18,27 +19,29 @@ internal object GripSelfChecks {
         val comp=checkNotNull(plane.components[PaperPlaneComponent::class.java])
         val start=tx.position
         val startForward=tx.quaternion.rotateVector(Vector3(0f,0f,-1f))
+        fun contact() = plane.convertPositionTo(GeneratedPlaneModels.gripPosition(comp.planeType),GameplayManager.planeRoot)
         fun feed(point: Vector3,closed: Boolean=true,rotation: Quat=Quat.identity()) {
             SyntheticHands.feedHand(point,closed,true,palmRotation=rotation,palmLocal=point-Vector3(0f,0.08f,0f))
         }
         try {
             repeat(9) {feed(start);delay(16)}
-            record("comfortable-grip-centers-plane-at-pinch",GameState.planeGrabbed && comp.isBeingHeld &&
-                (tx.position-start).length()<0.03f,"Native stable pinch puts the aircraft within3cm instead of a wing-length lever arm")
+            record("grip-places-real-fuselage-surface-at-pinch",GameState.planeGrabbed && comp.isBeingHeld &&
+                (contact()-start).length()<0.002f,"Native stable pinch attaches the measured fuselage underside within2mm")
             record("grabbing-preserves-visible-nose-heading",Vector3.dot(startForward,
                 tx.quaternion.rotateVector(Vector3(0f,0f,-1f)))>0.999f,
                 "Acquisition preserves the aircraft orientation instead of snapping to a palm-to-pinch vector")
             val flexed=start+Vector3(0.012f,0.025f,0f)
             repeat(8) {SyntheticHands.feedHand(flexed,true,true,palmLocal=start-Vector3(0f,0.08f,0f));delay(16)}
-            val contact=tx.position-tx.quaternion.rotateVector(Vector3(0f,-0.01f,0.015f))
             record("closed-finger-flex-keeps-aircraft-at-current-pinch",comp.isBeingHeld &&
-                (contact-flexed).length()<0.002f && comp.velocity==Vector3.ZERO,
+                (contact()-flexed).length()<0.002f && comp.velocity==Vector3.ZERO,
                 "Stationary palm with2.5cm finger flex keeps the current fingertip midpoint attached; no launch energy")
             repeat(8) {feed(start);delay(16)}
             repeat(12) {feed(start,rotation=Quat(Vector3(1f,0f,0f),1.2f));delay(16)}
             val forward=tx.quaternion.rotateVector(Vector3(0f,0f,-1f))
-            record("steep-wrist-pose-keeps-held-plane-easy-to-aim",comp.isBeingHeld && kotlin.math.abs(forward.y)<0.36f,
-                "Held nose stays near level instead of following a near-vertical wrist: forward=$forward")
+            record("steep-wrist-pose-retains-rigid-contact",comp.isBeingHeld &&
+                Vector3.dot(forward,Quat(Vector3(1f,0f,0f),1.2f).rotateVector(startForward))>0.999f &&
+                (contact()-start).length()<0.002f,
+                "Deliberate pitch stays attached without flattening the airframe: forward=$forward")
             repeat(10) {i ->feed(start,rotation=Quat(Vector3.UP,if(i%2==0)0.015f else -0.015f));delay(16)}
             val before=tx.quaternion.rotateVector(Vector3(0f,0f,-1f))
             repeat(10) {i ->feed(start,rotation=Quat(Vector3.UP,if(i%2==0)-0.015f else 0.015f));delay(16)}
@@ -49,8 +52,8 @@ internal object GripSelfChecks {
             }
             repeat(6) {i ->feed(start+direction*((i+1)*0.035f));delay(16)}
             val point=start+direction*0.21f
-            record("comfortable-grip-keeps-immediate-hand-translation",comp.isBeingHeld && (tx.position-point).length()<0.03f,
-                "Only rotation is stabilized; aircraft translation follows the tracked pinch without lag")
+            record("grip-keeps-immediate-hand-translation",comp.isBeingHeld && (contact()-point).length()<0.002f,
+                "The actual fuselage grip follows the tracked pinch without position lag")
             feed(point+direction*0.035f,false);delay(20);feed(point+direction*0.07f,false)
             withTimeoutOrNull(1000) {while(comp.isBeingHeld && GameplayManager.getCurrentPlane()===plane)delay(5)}
             val release=HandThrowSystem.releaseDiagnostics().lastOrNull()

@@ -1,0 +1,37 @@
+{
+  "tool_name": "accessibility.project-audit",
+  "tool_status": "SUCCESS",
+  "summary": "Project A11Y audit found 0 error(s), 0 warning(s), and 0 info finding(s).",
+  "data": {
+    "projectRoot": "/Users/bytedance/Documents/business/spatial-paperplane",
+    "passed": true,
+    "requiresRuntimeAudit": true,
+    "inventory": {
+      "candidateCount": 4,
+      "attachments": 1,
+      "entities": 3,
+      "unresolvedCount": 0,
+      "unresolvedLabels": 0,
+      "unsupportedFileCount": 0
+    },
+    "coverage": {
+      "candidates": 4,
+      "contracted": 4,
+      "completedByContract": 0,
+      "excluded": 0,
+      "required": 4,
+      "unresolved": 0
+    },
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    }
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

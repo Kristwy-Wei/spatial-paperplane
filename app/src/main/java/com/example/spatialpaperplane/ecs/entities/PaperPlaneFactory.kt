@@ -1,6 +1,8 @@
 package com.example.spatialpaperplane.ecs.entities
 
 import com.example.spatialpaperplane.data.GameConfig
+import com.example.spatialpaperplane.data.GameState
+import com.example.spatialpaperplane.data.CoinGrowth
 import com.example.spatialpaperplane.data.PlaneType
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
 import com.pico.spatial.core.ecs.BoundingBox
@@ -27,32 +29,16 @@ import com.pico.spatial.core.ecs.particle.ParticleBlendingMode
 import com.pico.spatial.core.ecs.particle.ParticleColorGradient
 import com.pico.spatial.core.ecs.particle.ParticleColorGradientMode
 import com.pico.spatial.core.ecs.particle.ParticleColorType
+import com.pico.spatial.core.ecs.particle.ParticleColorMode
 import com.pico.spatial.core.ecs.particle.ParticleEmissionLocation
 import com.pico.spatial.core.ecs.particle.ParticleEmissionSpace
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShape
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShapeType
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.core.math.Quat
 
-/**
- * Generates a procedural paper-plane silhouette mesh (top-down dart shape).
- *
- * Vertices define a classic folded paper dart:
- *         nose (0, 0, -0.30)
- *        / \
- *   leftWing  rightWing        ← widest point
- * (-0.35,0,0) (+0.35,0,0)
- *      |         |
- *   leftTail   rightTail       ← narrow tail
- *  (-0.08,0,+0.30) (+0.08,0,+0.30)
- *        \     /
- *        centerFold
- *       (0, 0, +0.15)
- *
- * Total span ≈ 70cm, length ≈ 60cm (half-length shown above).
- * A 2mm Y-offset dual-face gives it actual thickness so back-face culling
- * doesn't vanish it.
- */
+/** Generated AI Studio airframes, animated paper hinges and bounded visual upgrades. */
 object PaperPlaneFactory {
 
     /** Half-length nose-to-tail on the +Z/-Z axis. */
@@ -67,90 +53,89 @@ object PaperPlaneFactory {
     private fun halfSpan(type: PlaneType): Float = when (type) {
         PlaneType.GLIDER -> 0.43f
         PlaneType.JET -> 0.24f
+        PlaneType.FLYING_WING -> 0.40f
+        PlaneType.CRUISER -> 0.32f
         else -> HALF_SPAN
     }
 
     fun collisionSize(type: PlaneType): Vector3 =
-        Vector3(2f * halfSpan(type) + 0.02f, 0.12f, 0.64f) * (type.visualScale * 0.5f)
+        Vector3(2f * halfSpan(type) + 0.02f, if (type in listOf(PlaneType.JET,PlaneType.CRUISER)) 0.20f else 0.12f, 0.64f) * (type.visualScale * 0.5f)
 
-    private fun buildPaperPlaneMesh(type: PlaneType): MeshResource {
-        val span = halfSpan(type)
-        // Top face (y = +THICKNESS/2), indices CW when viewed from above → normals +Y.
-        // Bottom face (y = -THICKNESS/2), indices flipped → normals -Y.
-        val positions = listOf(
-            // Top face — 6 verts
-            Vector3(0.00f,  THICKNESS / 2, -HALF_LENGTH),          // 0 nose-top
-            Vector3(-span, THICKNESS / 2,  0.00f),             // 1 leftWing-top
-            Vector3(+span, THICKNESS / 2,  0.00f),             // 2 rightWing-top
-            Vector3(-TAIL_HALF, THICKNESS / 2, +HALF_LENGTH),       // 3 leftTail-top
-            Vector3(+TAIL_HALF, THICKNESS / 2, +HALF_LENGTH),       // 4 rightTail-top
-            Vector3(0.00f,  0.055f, +0.15f),                 // 5 raised paper fold
-            // Bottom face — mirror verts
-            Vector3(0.00f, -THICKNESS / 2, -HALF_LENGTH),           // 6 nose-bot
-            Vector3(-span, -THICKNESS / 2,  0.00f),            // 7 leftWing-bot
-            Vector3(+span, -THICKNESS / 2,  0.00f),            // 8 rightWing-bot
-            Vector3(-TAIL_HALF, -THICKNESS / 2, +HALF_LENGTH),      // 9 leftTail-bot
-            Vector3(+TAIL_HALF, -THICKNESS / 2, +HALF_LENGTH),      // 10 rightTail-bot
-            Vector3(0.00f, 0.05f, +0.15f)                  // 11 centerFold-bot
-        )
-
-        // Triangle indices — top face CCW (normal up), bottom face CW (normal down).
-        val indices = listOf(
-            // Top face
-            0, 1, 5,      // nose → leftWing → centerFold
-            1, 3, 5,      // leftWing → leftTail → centerFold
-            0, 5, 2,      // nose → centerFold → rightWing
-            2, 5, 4,      // rightWing → centerFold → rightTail
-            // Bottom face (reversed winding for opposite normal)
-            6, 11, 7,     // nose-bot → centerFold-bot → leftWing-bot
-            7, 11, 9,     // leftWing-bot → centerFold-bot → leftTail-bot
-            6, 8, 11,     // nose-bot → rightWing-bot → centerFold-bot
-            8, 10, 11     // rightWing-bot → rightTail-bot → centerFold-bot
-        )
-
-        val bbox = BoundingBox(
-            center = Vector3(0f, 0.027f, 0f),
-            halfExtent = Vector3(span + 0.01f, 0.03f, HALF_LENGTH + 0.01f)
-        )
-        val model = MeshModel(positions, indices)
-        return MeshResource.createWithMeshModel(model, bbox, "PaperPlaneMesh")
+    private val detailMeshes = HashMap<Triple<PlaneType, Int, Int>, MeshResource>()
+    private fun detailMesh(type: PlaneType, tier: Int, side: Int = 0): MeshResource? {
+        // Detailed advanced airframes carry their own folds; keep floating gold triangles off them.
+        if (type in listOf(PlaneType.JET,PlaneType.FLYING_WING,PlaneType.CRUISER)) return null
+        val key = Triple(type, tier, side)
+        detailMeshes[key]?.let { return it }
+        val vertices = ArrayList<Vector3>()
+        val indices = ArrayList<Int>()
+        fun triangle(a: Vector3, b: Vector3, c: Vector3) {
+            val n = vertices.size; vertices.addAll(listOf(a,b,c)); indices.addAll(listOf(n,n+1,n+2))
+        }
+        if (side != 0) {
+            if (tier < 4) return null
+            val span = halfSpan(type) * side
+            val z = when(type) { PlaneType.GLIDER -> 0.02f; PlaneType.JET -> 0.19f; else -> 0f }
+            triangle(Vector3(span,0f,z-0.03f),Vector3(span-side*0.04f,0.055f,z),Vector3(span,0f,z+0.04f))
+        } else {
+            if (tier >= 3) for (sign in listOf(-1f,1f)) {
+                triangle(Vector3(sign*0.025f,0.012f,-0.19f),Vector3(sign*0.13f,0.012f,-0.12f),Vector3(sign*0.035f,0.012f,-0.08f))
+            }
+            if (tier >= 5) {
+                triangle(Vector3(-0.025f,0.006f,-0.12f),Vector3(0f,0.058f,-0.04f),Vector3(0.025f,0.006f,-0.12f))
+                triangle(Vector3(-0.025f,0.006f,-0.12f),Vector3(0f,0.058f,-0.04f),Vector3(0f,0.03f,0.18f))
+                triangle(Vector3(0.025f,0.006f,-0.12f),Vector3(0f,0.058f,-0.04f),Vector3(0f,0.03f,0.18f))
+            }
+        }
+        if (vertices.isEmpty()) return null
+        return MeshResource.createWithMeshModel(MeshModel(vertices,indices),
+            BoundingBox(Vector3(0f,0.028f,0f),Vector3(halfSpan(type)+0.01f,0.031f,0.31f)),
+            "OrigamiDetails_${type.name}_${tier}_${side}").also { it.toGlobal(); detailMeshes[key]=it }
     }
 
-    /** Cached visual mesh — building via MeshModel is expensive, do it once.
-     *  .toGlobal() prevents auto-release on first use so respawns reuse it safely. */
-    private val meshes = HashMap<PlaneType, MeshResource>()
-
-    fun create(type: PlaneType): Entity {
-        val visualMesh = meshes.getOrPut(type) {
-            buildPaperPlaneMesh(type).also { it.toGlobal() }
+    /** Animate the visual wing hinges; the measured throw and collision shape stay stable. */
+    fun updateWings(plane: Entity, expanded: Boolean, dt: Float) {
+        val comp = plane.components[PaperPlaneComponent::class.java] ?: return
+        val step = dt.coerceIn(0f, 0.05f) / 0.24f
+        comp.wingOpenFraction = (comp.wingOpenFraction + if (expanded) step else -step).coerceIn(0f, 1f)
+        val open = comp.wingOpenFraction
+        val angle = (1f - open * open * (3f - 2f * open)) * 1.22f
+        plane.getChildren().forEach { wing ->
+            val sign = when (wing.getName()) { "PaperWingLeft" -> -1f; "PaperWingRight" -> 1f; else -> return@forEach }
+            wing.components[TransformComponent::class.java]?.quaternion = Quat(Vector3(0f, 0f, 1f), sign * angle)
         }
-        val material = PhysicallyBasedMaterial.create().apply {
-            // Matte warm-white paper — close to real copier paper.
-            setBaseColor(when (type) {
-                PlaneType.CLASSIC -> Color4(0.97f, 0.95f, 0.90f, 1f)
-                PlaneType.GLIDER -> Color4(0.65f, 0.96f, 0.76f, 1f)
-                PlaneType.JET -> Color4(0.55f, 0.78f, 1f, 1f)
-            })
-            // Explicit PBR values so paper renders correctly under all lighting
-            // conditions, including Mixed/passthrough where ambient lighting is weak.
-            setMetallic(0.0f)
-            setRoughness(0.9f)
-            // Warm emissive glow ensures the plane is visible in passthrough —
-            // the scene has limited real-time lighting in Mixed stage.
-            setEmissiveColor(Color4(0.30f, 0.25f, 0.15f, 1.0f))
-            // Thin paper plane — render both faces so you can see it from either side.
-            setCullingMode(MaterialCullingMode.NONE)
+    }
+
+    fun create(type: PlaneType, visualTier: Int = CoinGrowth.level(GameState.lifetimeCoins)): Entity {
+        val tier = visualTier.coerceIn(0,5)
+        val accent = if (tier >= 5) Color4(1f,0.78f,0.18f,1f) else Color4(0.12f,0.95f,1f,1f)
+        val accentMaterial = PhysicallyBasedMaterial.create().apply {
+            setBaseColor(accent); setEmissiveColor(if(tier >= 5) Color4(0.7f,0.48f,0.06f,1f) else Color4(0.08f,0.6f,0.7f,1f))
+            setMetallic(0.25f); setRoughness(0.45f); setCullingMode(MaterialCullingMode.NONE)
         }
         val scale = type.visualScale * 0.5f
         // Collider slightly larger than visual so hits feel fair.
         val collider = ShapeResource.createBox(collisionSize(type) / scale)
 
-        return ModelEntity(visualMesh, material).apply {
+        return Entity().apply {
             setName("PaperPlane_${type.name}")
             components[TransformComponent::class.java]?.apply {
                 scaleVector = Vector3(scale, scale, scale)
             }
-            components.set(PaperPlaneComponent(planeType = type))
+            components.set(PaperPlaneComponent(planeType = type, visualTier = tier))
+            GeneratedPlaneModels.attachTo(this, type)
+            val hingeHeight = getChildren().filter { it.getName() in listOf("PaperWingLeft", "PaperWingRight") }
+                .map { it.components[TransformComponent::class.java]?.position?.y ?: 0f }.average().toFloat()
+            for (side in listOf(-1, 1)) {
+                val wing = getChildren().single { it.getName() == if (side < 0) "PaperWingLeft" else "PaperWingRight" }
+                detailMesh(type, tier, side)?.let { wing.addChild(ModelEntity(it, accentMaterial).apply { setName("WingtipFold") }) }
+            }
+            if (tier >= 3) detailMesh(type, tier)?.let { addChild(ModelEntity(it, accentMaterial).apply {
+                setName("AdvancedOrigamiFolds")
+                components[TransformComponent::class.java]?.position = Vector3(0f, hingeHeight, 0f)
+            }) }
+            if(tier < 3 || type in listOf(PlaneType.JET,PlaneType.FLYING_WING,PlaneType.CRUISER)) accentMaterial.close()
+            updateWings(this, false, 0f)
             components.set(ObjectAudioComponent(volume = 0.7f, distanceAttenuationMode = DistanceAttenuationMode.FIXED, reverbVolume = 0.15f))
             components.set(
                 RigidBodyComponent().apply {
@@ -158,7 +143,7 @@ object PaperPlaneFactory {
                     isAffectedByGravity = false
                 }
             )
-            components.set(buildTrailParticle())
+            components.set(buildTrailParticle(type, tier))
             components.set(
                 CollisionComponent(
                     collisionShape = listOf(collider),
@@ -177,17 +162,23 @@ object PaperPlaneFactory {
 
     /**
      * Point-emitter trail particle attached to the plane origin (slightly offset
-     * backward so it trails the tail). Additive blend + white→transparent gradient
-     * = soft smoke-puff look during flight. Starts non-emitting — GameplayManager
+     * backward so it trails the tail). Explicit alpha/color and main-only simulation
+     * prevent Loader defaults from producing opaque white discs. Starts non-emitting — GameplayManager
      * toggles it on release.
      */
-    private fun buildTrailParticle(): ParticleComponent {
+    private fun buildTrailParticle(type: PlaneType, tier: Int): ParticleComponent {
         val pc = ParticleComponent()
+        pc.isMainSimulationEnabled = true
+        pc.isSubSimulationEnabled = false
+        // Loader's default particle sprite can remain as a white disc. The
+        // visible trail is drawn from real flight positions by FlightPathFx.
+        pc.mainSimulation.isVisible = false
+        pc.mainSimulation.material.colorMode = ParticleColorMode.MULTIPLY
         pc.maxParticleCount = 200
         pc.isLoop = true
         pc.isEmitting = false   // off while held; turned on by release
         pc.lifetime = 1.2f      // each puff lives ~1.2s
-        pc.birthRate = 22f      // 22 puffs/sec
+        pc.birthRate = if (type == PlaneType.JET) 28f else 22f      // 22 puffs/sec
         pc.startSize = 0.035f   // 3.5cm puffs
         pc.startSpeed = 0.05f   // slow drift backward
         pc.emitSpreadingAngle = 35f  // cone half-angle
@@ -197,10 +188,10 @@ object PaperPlaneFactory {
             ParticleEmissionLocation.VOLUME,
             0f, 0f
         )
-        pc.blendingMode = ParticleBlendingMode.ADDITIVE
+        pc.blendingMode = ParticleBlendingMode.ALPHA
         pc.isColorGradientEnabled = true
         pc.colorGradient = ParticleColorGradient(
-            Color4(1f, 1f, 1f, 0.9f),   // start: bright white
+            if(tier >= 5) Color4(1f,0.75f,0.15f,0.9f) else if(type == PlaneType.JET) Color4(0.2f,0.85f,1f,0.9f) else Color4(1f,1f,1f,0.9f),
             Color4(1f, 1f, 1f, 0.0f),   // end: transparent
             ParticleColorType.LINEAR,
             Color4(0f, 0f, 0f, 0f),

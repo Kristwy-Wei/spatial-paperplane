@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "discoveredComponents": 4,
+  "requiredComponents": 4,
+  "snapshotTruncated": false
+}

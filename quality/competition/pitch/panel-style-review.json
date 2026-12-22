@@ -1,0 +1,16 @@
+{
+  "verdict": "PASS",
+  "scope": "Authored2D HUD design; ten states",
+  "reviewer": "Independent panel_design_review",
+  "resolved": [
+    "Champagne reward/completion cues",
+    "No direction hint after ring completion",
+    "Trailing collapse action when room is ready"
+  ],
+  "excluded": [
+    "Native MR contrast",
+    "Aircraft occlusion",
+    "Physical size and hand input comfort"
+  ],
+  "readOnlyReview": true
+}

@@ -1,0 +1,29 @@
+{
+  "tool_name": "accessibility.runtime-audit",
+  "tool_status": "SUCCESS",
+  "summary": "Runtime A11Y contract audit found 0 error(s); 0 component(s) remain outside this capture.",
+  "data": {
+    "packageName": "com.example.spatialpaperplane",
+    "passed": true,
+    "scope": {
+      "kind": "contract",
+      "pendingComponentIds": []
+    },
+    "coverage": {
+      "totalRequiredComponents": 4,
+      "requiredComponents": 4,
+      "discoveredComponents": 4
+    },
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    }
+  },
+  "errors": [],
+  "resources": [],
+  "meta": {
+    "format": "json",
+    "truncated": false
+  }
+}

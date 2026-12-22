@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-22",
+  "sdkBom": "6.2.8",
+  "scope": "Unified main HUD, inline More, help and room-preparation panels",
+  "uiValidation": {
+    "previewStates": 10,
+    "previewInteractionsPassed": true,
+    "independentAuthored2DReview": "PASS",
+    "inlineMore": true,
+    "helpReturn": true,
+    "fiveAircraftSelectors": 5,
+    "originalSelectionRestored": true,
+    "nativeProgressPreserved": true,
+    "restart": true,
+    "runtimeOwners": 5,
+    "runtimeAuditErrors": 0
+  },
+  "independentSourceInputs": 114,
+  "runtimeEntriesCompared": {
+    "debug": 410,
+    "release": 406
+  },
+  "releaseHash": "3546e7fc45e45ca66a25c4ae6ae33267448d8d072171f4f4096772f4e599e55c",
+  "previousGameplayChecks": {
+    "passed": 35,
+    "total": 35,
+    "rerunForCurrentUICandidate": false,
+    "scope": "Previous grip/ring candidate; gameplay code unchanged"
+  },
+  "nativeRoomPreparationAppearance": "Preview/source verified; real room data not modified",
+  "nativeMRReadability": "Current captures include foreground aircraft occlusion; complete readability not certified",
+  "humanInputComfort": "not certified",
+  "appFps": "unavailable",
+  "longSoak": "deferred",
+  "formalSubmissionPerformed": false
+}

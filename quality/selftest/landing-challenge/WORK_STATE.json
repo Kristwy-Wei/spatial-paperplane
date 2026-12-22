@@ -1,0 +1,51 @@
+{
+  "task": "Curved planning, stable aiming and live fingertip contact",
+  "status": "scoped_engineering_verified_delivery_pending",
+  "sdkBom": "6.2.8",
+  "device": "PB3310PGL7130014B",
+  "latestRegression": {
+    "scope": "feedback-trajectory-and-grip",
+    "passed": 60,
+    "total": 60,
+    "runId": 1797912461059,
+    "pid": 16818,
+    "file": "../balloons/trajectory-contact-final/results.json"
+  },
+  "fullSuiteExpected": 299,
+  "fullCurrentSuiteExecuted": false,
+  "lastBroaderRegression": {
+    "passed": 280,
+    "total": 286,
+    "file": "../balloons/flicker-audio-final/results.json",
+    "scope": "Earlier candidate before aim/explicit-trail/furniture-overlay removal",
+    "unavailable": "Six balloon-route checks did not find a qualifying corridor at the static headset position"
+  },
+  "releaseRuntime": {
+    "installedSha256": "6ab211fb105334d5d4bc9624a770d9c3db3b28b2e1154f12105df9da12362ff7",
+    "initialPid": 18198,
+    "currentPid": 20654,
+    "launchSucceeded": true,
+    "menusRestored": true,
+    "restartSucceeded": true,
+    "nativeProgressEqual": true,
+    "nativeProgressNotRegressed": true,
+    "inlineInstrumentsRetained": true,
+    "readyRoomCalibrationHidden": true,
+    "currentFatalMatches": 0,
+    "scope": "Current ordinary Release; inline More/close, real restart and persisted native coin/type. No claim about idle input or human grip perception."
+  },
+  "playerProgressPreserved": true,
+  "longSoak": "Deferred by user",
+  "currentArtifacts": "artifacts/competition-demo/spatial-paperplane-trajectory-release-1.0.apk",
+  "unverified": [
+    "Current full299-check regression; earlier broader candidate retained six unavailable route checks",
+    "Current-version human aiming comfort and continuous throwing recording",
+    "Spatial audio perception and physical room alignment",
+    "Current application FPS",
+    "Formal VibeLab and competition submission"
+  ],
+  "next": [
+    "Sync portable source and existing draft PR",
+    "Human aiming/throwing and spatial sound review when available"
+  ]
+}

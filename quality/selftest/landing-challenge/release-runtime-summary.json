@@ -1,0 +1,14 @@
+{
+  "installedSha256": "30662fdc6b2832ec998b9a4f8f59243e48951d69a1f051c2de3195aa3904b3e1",
+  "launchSucceeded": true,
+  "menusRestored": true,
+  "restartSucceeded": true,
+  "nativeProgressEqual": true,
+  "inlineInstrumentsRetained": true,
+  "readyRoomCalibrationHidden": true,
+  "ordinaryReleaseIdleBalloonValuesStable": true,
+  "idleSamples": 4,
+  "samplingSeconds": 6,
+  "currentPid": "29127",
+  "scope": "Current feedback-and-aim Release; inline More, persisted coin/type after restart and stable ready-room balloons, queried including out-of-view owners"
+}

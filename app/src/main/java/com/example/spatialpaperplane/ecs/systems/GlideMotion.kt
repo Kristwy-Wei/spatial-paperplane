@@ -9,22 +9,35 @@ import kotlin.math.sqrt
 
 /** Gravity, dissipative drag and lift perpendicular to airflow. No steering after release. */
 internal object GlideMotion {
-    private fun acceleration(v: Vector3, type: PlaneType, glideBonus: Float): Vector3 {
+    private fun acceleration(v: Vector3, type: PlaneType, glideBonus: Float, forward: Vector3): Vector3 {
         val speed = v.length()
         val horizontal = sqrt(v.x * v.x + v.z * v.z)
         val gravity = Vector3(0f,-9.81f,0f)
         if (speed < 0.001f) return gravity
-        val drag = v * (-type.drag * 0.045f * speed)
-        if (horizontal < 0.001f) return gravity + drag
-        val liftDirection = Vector3(-v.x * v.y / (horizontal * speed), horizontal / speed,
+        // A paper wing resists broadside falling more than forward motion. Both drag
+        // components dissipate energy; lift only redirects the existing airflow.
+        val dragEfficiency = 1f / (1f + (glideBonus - 1f).coerceAtLeast(0f) * 0.5f)
+        val drag = Vector3(-v.x * type.drag * 0.03f * speed * dragEfficiency,
+            -v.y * (3.2f + type.glideLift * 2f) * kotlin.math.abs(v.y),
+            -v.z * type.drag * 0.03f * speed * dragEfficiency)
+        val liftDirection = if (horizontal < 0.03f) {
+            if (v.y >= 0f) return gravity + drag
+            // After a vertical stall, the level paper's nose catches the downward airflow.
+            // Project perpendicular to velocity so there is no motor or fixed launch impulse.
+            val projected = forward - v * (Vector3.dot(forward, v) / (speed * speed))
+            if (projected.length() < 0.001f) return gravity + drag
+            projected / projected.length()
+        } else Vector3(-v.x * v.y / (horizontal * speed), horizontal / speed,
             -v.z * v.y / (horizontal * speed))
-        val lift = (0.26f + type.glideLift * 0.3f) * glideBonus * horizontal * horizontal
+        val support = (0.90f + type.glideLift * 0.11f + 0.03f * (glideBonus - 1f)).coerceAtMost(0.985f)
+        val lift = ((2.7f + type.glideLift * 1.6f) * glideBonus * speed * speed).coerceAtMost(9.81f * support)
         return gravity + drag + liftDirection * lift
     }
 
-    fun velocity(v: Vector3, type: PlaneType, glideBonus: Float, dt: Float): Vector3 {
-        val midpoint = v + acceleration(v, type, glideBonus) * (dt * 0.5f)
-        return v + acceleration(midpoint, type, glideBonus) * dt
+    fun velocity(v: Vector3, type: PlaneType, glideBonus: Float, dt: Float,
+        forward: Vector3 = Vector3(0f, 0f, -1f)): Vector3 {
+        val midpoint = v + acceleration(v, type, glideBonus, forward) * (dt * 0.5f)
+        return v + acceleration(midpoint, type, glideBonus, forward) * dt
     }
 
     fun orientation(current: Quat, velocity: Vector3, dt: Float): Quat {

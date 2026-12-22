@@ -47,11 +47,6 @@
             android:exported="false" />
 
         <activity
-            android:name=".platform.UpgradeShopActivity"
-            android:exported="false"
-            android:theme="@style/Theme.SpatialPaperPlane" />
-
-        <activity
             android:name="com.pico.spatial.ui.platform.stub.SpatialStubActivity"
             android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation|keyboard|keyboardHidden"
             android:exported="false" />

@@ -1,0 +1,15 @@
+{
+  "hud-preview.html": {
+    "scriptsSyntaxValid": true
+  },
+  "rehearsal.html": {
+    "scriptsSyntaxValid": true
+  },
+  "regionIndex": "quality/competition/pitch/hud-preview.regions.json",
+  "story": {
+    "seconds": 180,
+    "continuous": true
+  },
+  "scope": "Static JavaScript syntax and fifteen-state source index only; no browser-rendered current-version verification",
+  "modelFigure": "Actual generated-model SDK mesh geometry; illustrative palette"
+}

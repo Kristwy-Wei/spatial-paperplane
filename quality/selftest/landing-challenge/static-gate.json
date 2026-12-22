@@ -1,0 +1,12 @@
+{
+  "staticGate": "PASS",
+  "engineeringGate": "PASS",
+  "scope": "feedback-and-aim",
+  "currentShortRegression": "54/54",
+  "fullCurrentSuiteExecuted": false,
+  "fullSuiteExpectedChecks": 293,
+  "compilationInputs": 102,
+  "sdkBom": "6.2.8",
+  "longSoak": "Deferred by user",
+  "appFps": "Not measured for current candidate"
+}

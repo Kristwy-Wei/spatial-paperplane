@@ -1,0 +1,8 @@
+{
+  "SelfTestReceiverAbsentFromDex": true,
+  "SelfTestServiceAbsentFromDex": true,
+  "PlayerProgressGuardAbsentFromDex": true,
+  "SoakSessionAbsentFromDex": true,
+  "AimSelfChecksAbsentFromDex": true,
+  "GripSelfChecksAbsentFromDex": true
+}

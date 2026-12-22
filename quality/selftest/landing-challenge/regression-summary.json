@@ -1,0 +1,235 @@
+{
+  "scope": "Current feedback-and-aim checks; broader current suite not claimed",
+  "runId": 1797909465698,
+  "pid": 19663,
+  "complete": true,
+  "passed": 54,
+  "total": 54,
+  "input": "Synthetic hand joints; real SDK motion, audio, measured room geometry and native component state",
+  "playerProgressPreserved": true,
+  "checks": [
+    {
+      "name": "balloon-rewards-rise-with-every-pop",
+      "passed": true
+    },
+    {
+      "name": "balloon-coins-follow-score",
+      "passed": true
+    },
+    {
+      "name": "balloon-rewards-bound-invalid-and-large-counts",
+      "passed": true
+    },
+    {
+      "name": "balloon-tip-sweep-cannot-tunnel",
+      "passed": true
+    },
+    {
+      "name": "balloon-tip-miss-and-stationary-path",
+      "passed": true
+    },
+    {
+      "name": "balloon-invalid-tip-path-rejected",
+      "passed": true
+    },
+    {
+      "name": "balloon-targets-use-real-room-and-bounded-count",
+      "passed": true
+    },
+    {
+      "name": "balloon-room-snapshot-freezes-before-first-grab",
+      "passed": true
+    },
+    {
+      "name": "idle-mesh-callbacks-retain-balloon-entities",
+      "passed": true
+    },
+    {
+      "name": "plane-readiness-dip-does-not-clear-room-balloons",
+      "passed": true
+    },
+    {
+      "name": "balloon-whole-floating-envelopes-clear-furniture",
+      "passed": true
+    },
+    {
+      "name": "balloon-floats-gently-in-place",
+      "passed": true
+    },
+    {
+      "name": "balloon-visuals-have-no-physical-collider",
+      "passed": true
+    },
+    {
+      "name": "flight-trail-disables-default-white-particle-sprites",
+      "passed": true
+    },
+    {
+      "name": "held-aircraft-cannot-pop-balloons",
+      "passed": true
+    },
+    {
+      "name": "native-flight-tip-pops-one-real-placed-balloon",
+      "passed": true
+    },
+    {
+      "name": "balloon-pop-preserves-natural-flight",
+      "passed": true
+    },
+    {
+      "name": "first-balloon-shows-ten-points-without-early-coins",
+      "passed": true
+    },
+    {
+      "name": "balloon-pop-has-burst-confetti-and-spatial-audio",
+      "passed": true
+    },
+    {
+      "name": "balloon-pop-does-not-create-filled-contact-flash",
+      "passed": true
+    },
+    {
+      "name": "same-balloon-counts-once",
+      "passed": true
+    },
+    {
+      "name": "catch-retains-current-balloon-score",
+      "passed": true
+    },
+    {
+      "name": "carrying-cannot-add-balloon-score",
+      "passed": true
+    },
+    {
+      "name": "rethrow-increases-pop-reward",
+      "passed": true
+    },
+    {
+      "name": "balloon-score-converts-once-at-settlement",
+      "passed": true
+    },
+    {
+      "name": "duplicate-flight-end-cannot-repeat-balloon-reward",
+      "passed": true
+    },
+    {
+      "name": "balloon-best-score-recorded",
+      "passed": true
+    },
+    {
+      "name": "new-flight-resets-pops-keeps-last-result",
+      "passed": true
+    },
+    {
+      "name": "respawn-refills-popped-balloons-without-layout-rebuild",
+      "passed": true
+    },
+    {
+      "name": "balloon-pop-effects-clean-up-and-stay-visual",
+      "passed": true
+    },
+    {
+      "name": "room-reset-clears-pooled-balloon-entities",
+      "passed": true
+    },
+    {
+      "name": "air-ring-crossing-detects-full-tip-path",
+      "passed": true
+    },
+    {
+      "name": "air-ring-crossing-rejects-rim-miss",
+      "passed": true
+    },
+    {
+      "name": "air-ring-parallel-or-stationary-path-rejected",
+      "passed": true
+    },
+    {
+      "name": "air-ring-visible-above-measured-surface",
+      "passed": true
+    },
+    {
+      "name": "held-aircraft-cannot-complete-air-ring",
+      "passed": true
+    },
+    {
+      "name": "native-flight-through-air-ring-triggers-feedback",
+      "passed": true
+    },
+    {
+      "name": "air-ring-success-has-gold-waves-rays-and-spatial-chime",
+      "passed": true
+    },
+    {
+      "name": "air-ring-awards-once-at-flight-end",
+      "passed": true
+    },
+    {
+      "name": "air-ring-success-effect-cleans-up",
+      "passed": true
+    },
+    {
+      "name": "next-air-ring-resets-success-cue",
+      "passed": true
+    },
+    {
+      "name": "bank-route-reflects-toward-real-room-interior",
+      "passed": true
+    },
+    {
+      "name": "bank-route-keeps-tangent-without-adding-energy",
+      "passed": true
+    },
+    {
+      "name": "bank-fixture-uses-real-furniture-with-clear-exit",
+      "passed": true
+    },
+    {
+      "name": "bank-challenge-adds-no-furniture-overlay",
+      "passed": true
+    },
+    {
+      "name": "native-real-furniture-bounce-arms-challenge",
+      "passed": true
+    },
+    {
+      "name": "bank-target-rewards-once-and-resets",
+      "passed": true
+    },
+    {
+      "name": "idle-plane-has-no-aim-overlay",
+      "passed": true
+    },
+    {
+      "name": "held-plane-shows-native-crosshair-and-six-guide-points",
+      "passed": true
+    },
+    {
+      "name": "aim-guide-follows-current-nose-direction",
+      "passed": true
+    },
+    {
+      "name": "aim-helper-is-visual-without-launch-or-reward",
+      "passed": true
+    },
+    {
+      "name": "aim-trace-recognizes-a-real-placed-balloon",
+      "passed": true
+    },
+    {
+      "name": "aim-clears-when-room-is-not-ready",
+      "passed": true
+    },
+    {
+      "name": "aim-clears-on-release-and-reset",
+      "passed": true
+    }
+  ],
+  "broaderRegression": {
+    "passed": 280,
+    "total": 286,
+    "file": "../balloons/flicker-audio-final/results.json",
+    "scope": "Earlier candidate before aim/explicit-trail/furniture-overlay removal",
+    "unavailable": "Six balloon-route checks did not find a qualifying corridor at the static headset position"
+  }
+}

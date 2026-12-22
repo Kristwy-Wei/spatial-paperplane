@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "scope": "Native UI actions, exact installed candidate, portable preview and independent authored2D review",
+  "sourceInputs": 114,
+  "runtimeVariants": [
+    {
+      "variant": "debug",
+      "sha256": "5ac37b81303f011573db56f7e9392e74cd3f919beaa38e02162c3858c3a1e1b5",
+      "entries": 410,
+      "contentEqual": true
+    },
+    {
+      "variant": "release",
+      "sha256": "3546e7fc45e45ca66a25c4ae6ae33267448d8d072171f4f4096772f4e599e55c",
+      "entries": 406,
+      "contentEqual": true
+    }
+  ],
+  "nativeUI": true,
+  "previewStates": 10,
+  "designReview": "PASS",
+  "progressPreserved": true,
+  "roomDataChanged": false,
+  "unverified": [
+    "Room-preparation native appearance not staged on hardware",
+    "Native screenshots include foreground aircraft occlusion; full MR readability not certified",
+    "Human input comfort and broader gameplay regressions not rerun for this UI change"
+  ]
+}

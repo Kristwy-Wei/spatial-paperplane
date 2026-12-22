@@ -1,0 +1,175 @@
+{
+  "origin": "https://3d.bytedance.net/generate/agent",
+  "provider": "AI Studio Blender generation",
+  "models": [
+    {
+      "type": "CLASSIC",
+      "sourceSha256": "fce897c928bd6892213dd67c33457eb9c6f9e02237090591b1e3769c0cd3c7f2",
+      "assetSha256": "cf8ae9a08cd4f1bbac5809f0d2fa4edc61b7b307e99548e1d71f1a423d95df17",
+      "sourceBoundsMeters": [
+        [
+          -0.10599999988335185,
+          -0.01903554005548358,
+          -0.14534708112478256
+        ],
+        [
+          0.10599999988335185,
+          0.01903554005548358,
+          0.14534708112478256
+        ]
+      ],
+      "inspectedSourceNose": "-z",
+      "uniformScaleIntoPlaneLocalSpace": 2.064024937263416,
+      "normalizedBounds": [
+        [
+          -0.21878664226108016,
+          -0.03928982838988304,
+          -0.30000001192092896
+        ],
+        [
+          0.21878664226108016,
+          0.03928982886458876,
+          0.30000001192092896
+        ]
+      ],
+      "triangleCount": 240,
+      "groups": {
+        "GeneratedBody": 176,
+        "PaperWingLeft": 32,
+        "PaperWingRight": 32,
+        "TailStabilizer": 0,
+        "TwinFinAirframe": 0
+      },
+      "finTriangles": 0,
+      "authoredWingPivots": {
+        "PaperWingRight": [
+          0.0005418065267128029,
+          0.012199502913012531,
+          0.0007061200815761408
+        ],
+        "PaperWingLeft": [
+          -0.0005418065267128029,
+          0.012199502913012531,
+          0.0007061200815761408
+        ]
+      },
+      "origin": "https://3d.bytedance.net/generate/agent",
+      "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"
+    },
+    {
+      "type": "GLIDER",
+      "sourceSha256": "db4b0482c48082f25f702bf316057396a356bac79f798fb98ff9ddc23a881ead",
+      "assetSha256": "3d0f57e5c91f183bdd63c3092fc1e1b13a12396a24d4f2a4dcf0f8144846fa23",
+      "sourceBoundsMeters": [
+        [
+          -0.2150000035762787,
+          -0.017499999376013875,
+          -0.16899999778252095
+        ],
+        [
+          0.2150000035762787,
+          0.017500000772997737,
+          0.1690000017406419
+        ]
+      ],
+      "inspectedSourceNose": "+z",
+      "uniformScaleIntoPlaneLocalSpace": 1.775147931498392,
+      "normalizedBounds": [
+        [
+          -0.38165682554244995,
+          -0.031065089628100395,
+          -0.30000001192092896
+        ],
+        [
+          0.38165682554244995,
+          0.031065089628100395,
+          0.30000001192092896
+        ]
+      ],
+      "triangleCount": 708,
+      "groups": {
+        "GeneratedBody": 236,
+        "PaperWingLeft": 160,
+        "PaperWingRight": 160,
+        "TailStabilizer": 152,
+        "TwinFinAirframe": 0
+      },
+      "finTriangles": 0,
+      "authoredWingPivots": {
+        "PaperWingLeft": [
+          0.0,
+          0.0026627206804663763,
+          0.001775151528938496
+        ],
+        "PaperWingRight": [
+          0.0,
+          0.0026627206804663763,
+          0.001775151528938496
+        ]
+      },
+      "origin": "https://3d.bytedance.net/generate/agent",
+      "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"
+    },
+    {
+      "type": "JET",
+      "sourceSha256": "015ec393b95b650a59c329f37d499b6c57b55b11fe40a17085b9f1ac7d6a05fb",
+      "assetSha256": "fb5afece3b52468d72851400f64390efdd53d144d4a1094bd83b40761d3da60e",
+      "sourceBoundsMeters": [
+        [
+          -0.15299999713897705,
+          -0.04554159473627806,
+          -0.15600000321865082
+        ],
+        [
+          0.15299999713897705,
+          0.04554159939289093,
+          0.15600000321865082
+        ]
+      ],
+      "inspectedSourceNose": "+z",
+      "uniformScaleIntoPlaneLocalSpace": 1.5294117933051126,
+      "normalizedBounds": [
+        [
+          -0.23399999737739563,
+          -0.06965185701847076,
+          -0.23858824372291565
+        ],
+        [
+          0.23399999737739563,
+          0.06965185649989117,
+          0.23858824372291565
+        ]
+      ],
+      "triangleCount": 234,
+      "groups": {
+        "GeneratedBody": 90,
+        "PaperWingLeft": 72,
+        "PaperWingRight": 72,
+        "TailStabilizer": 0,
+        "TwinFinAirframe": 0
+      },
+      "finTriangles": 36,
+      "authoredWingPivots": {
+        "PaperWingLeft": [
+          0.0,
+          -0.048240088444967376,
+          0.03670588905588578
+        ],
+        "PaperWingRight": [
+          0.0,
+          -0.048240088444967376,
+          0.03670588905588578
+        ]
+      },
+      "origin": "https://3d.bytedance.net/generate/agent",
+      "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"
+    }
+  ],
+  "verifiedRunId": 1797861064021,
+  "verifiedPid": 863,
+  "scope": "Generated original airframes; normalized GLB groups, authored materials with MR visibility floor; later game tiers add folds",
+  "platformWorkflowCompletedSteps": 9,
+  "platformWorkflowTotalSteps": 9,
+  "platformReportedSuccessfulModels": 3,
+  "platformReportedFailures": 0
+}

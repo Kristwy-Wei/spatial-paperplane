@@ -1,6 +1,7 @@
 package com.example.spatialpaperplane.manager
 
 import android.util.Log
+import android.os.SystemClock
 import com.example.spatialpaperplane.data.GameConfig
 import com.example.spatialpaperplane.data.GameState
 import com.pico.spatial.core.ecs.CollisionComponent
@@ -65,19 +66,40 @@ object MeshScanManager {
     val trackingState: String get() = MeshTrackingManager.state.name
     var frozen = false
         private set
+    var snapshotReady = false
+        private set
+    private var samplingSnapshot = false
+    private var previousHead: Pair<Vector3, Long>? = null
 
     /** Keep the loaded real geometry stable during play; the tracking provider stays alive. */
     fun freeze(): Boolean {
         if (frozen) return true
-        if (!GameState.roomReady || meshes.isEmpty() || root.scene == null) return false
+        if (!snapshotReady || !GameState.roomReady || meshes.isEmpty() || root.scene == null) return false
         frozen = true
-        subscription?.cancel()
-        subscription = null
-        loadJobs.values.toList().forEach { it.cancel() }
-        loadJobs.clear()
-        requestIds.clear()
+        // Geometry and anchor pose belong to the same room read. Moving only the pose of
+        // an old mesh can shift its pivot and interrupt a throw on an ordinary update.
         loadingStage = "frozen:${meshes.size}"
         return true
+    }
+
+    /** An abrupt Stage translation invalidates the whole snapshot, never individual poses. */
+    fun observeHead(position: Vector3) {
+        val now = SystemClock.elapsedRealtimeNanos()
+        val previous = previousHead
+        previousHead = position to now
+        if (!snapshotReady || previous == null) return
+        val interval = (now - previous.second) / 1_000_000_000f
+        if (interval <= 0f || interval > 0.25f) return
+        if ((position - previous.first).length() <= 0.65f + 4f * interval) return
+        snapshotReady = false
+        GameState.roomReady = false
+        requestRoomReread()
+    }
+
+    private fun requestRoomReread() {
+        com.example.spatialpaperplane.ecs.systems.GameplayManager.resetForPause()
+        GameState.status = "房间定位发生变化，正在重新读取"
+        GameState.roomReadRevision++
     }
 
     fun isRoomMesh(entity: Entity): Boolean = entity.id in roomEntityIds
@@ -102,12 +124,28 @@ object MeshScanManager {
         return coverage.values.any { it.coversBelow(point) }
     }
 
+    /** Measured triangle intersection from the same committed geometry used by coverage. */
+    fun surfaceBelow(position: Vector3, referenceEntity: Entity): Pair<Vector3, Long>? {
+        if (root.scene == null) return null
+        val point = root.convertPositionFrom(position, referenceEntity)
+        var highest: Float? = null
+        var supportId: Long? = null
+        coverage.forEach { (uuid, snapshot) ->
+            val y = snapshot.highestBelow(point) ?: return@forEach
+            val entity = meshes[uuid] ?: return@forEach
+            if (highest == null || y > highest!!) { highest = y; supportId = entity.id }
+        }
+        val y = highest ?: return null
+        return referenceEntity.convertPositionFrom(Vector3(point.x,y,point.z),root) to (supportId ?: return null)
+    }
+
     private fun publishCoverage() {
         bounds = if (coverage.isEmpty()) null else Bounds(
             Vector3(coverage.values.minOf { it.min.x }, coverage.values.minOf { it.min.y }, coverage.values.minOf { it.min.z }),
             Vector3(coverage.values.maxOf { it.max.x }, coverage.values.maxOf { it.max.y }, coverage.values.maxOf { it.max.z }),
         )
         GameState.meshCount = meshes.size
+        if (!samplingSnapshot && loadJobs.isEmpty()) snapshotReady = true
         loadingStage = "receiving-geometry:${meshes.size}"
         coverageRevision++
         onCoverageChanged?.invoke()
@@ -116,6 +154,9 @@ object MeshScanManager {
     fun start(onCoverageChanged: (() -> Unit)? = null) {
         if (scope != null || subscription != null) stop()
         this.onCoverageChanged = onCoverageChanged
+        snapshotReady = false
+        samplingSnapshot = true
+        previousHead = null
         scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
         val owner = checkNotNull(scope)
         loadingStage = "starting"
@@ -123,9 +164,10 @@ object MeshScanManager {
         var snapshotPending = true
         subscription =
             MeshTrackingManager.subscribeAnchorUpdate { update ->
-                if (scope !== owner || frozen) return@subscribeAnchorUpdate
+                if (scope !== owner) return@subscribeAnchorUpdate
                 owner.launch {
-                    if (scope !== owner || frozen) return@launch
+                    if (scope !== owner) return@launch
+                    if (frozen) return@launch
                     val uuid = update.anchor.anchorUUID
                     if (snapshotPending && update.event != AnchorUpdate.Event.UNKNOWN) {
                         updatesDuringSnapshot.add(uuid)
@@ -151,6 +193,15 @@ object MeshScanManager {
                 if (scope !== owner || frozen || root.scene == null) return@launch
                 // An empty initial query is valid; later deltas can supply the real room geometry.
                 anchors.filterNot { it.anchorUUID in updatesDuringSnapshot }.forEach(::scheduleLoad)
+                // Application settling window, not an SDK relocalization guarantee. Read
+                // current anchors again after entering Full Space, then await paired loads.
+                delay(1200)
+                val currentAnchors = MeshTrackingManager.loadAllAnchors()
+                if (scope !== owner || root.scene == null) return@launch
+                currentAnchors.forEach(::scheduleLoad)
+                withTimeout(5000) { while (loadJobs.isNotEmpty()) delay(25) }
+                samplingSnapshot = false
+                snapshotReady = true
                 loadingStage = "receiving-geometry:${meshes.size}"
                 onCoverageChanged?.invoke()
                 Log.d(GameConfig.LOG_TAG, "Initial room snapshot: ${anchors.size} anchors")
@@ -169,6 +220,8 @@ object MeshScanManager {
             } finally {
                 snapshotPending = false
                 updatesDuringSnapshot.clear()
+                samplingSnapshot = false
+                if (scope === owner) onCoverageChanged?.invoke()
             }
         }
         onCoverageChanged?.invoke()
@@ -176,6 +229,9 @@ object MeshScanManager {
 
     fun stop() {
         frozen = false
+        snapshotReady = false
+        samplingSnapshot = false
+        previousHead = null
         loadingStage = "stopped"
         subscription?.cancel()
         subscription = null
@@ -201,14 +257,15 @@ object MeshScanManager {
         val s = scope ?: return
         val requestId = ++nextRequestId
         requestIds[uuid] = requestId
-        val position = root.convertPositionFrom(anchor.transform.position, null)
-        val rotation = root.convertRotationFrom(anchor.transform.rotation.toQuat(), null)
         loadJobs.remove(uuid)?.cancel()
         loadJobs[uuid] =
             s.launch(start = CoroutineStart.LAZY) {
                 try {
                     val mesh = withContext(Dispatchers.IO) { MeshResource.loadFromMeshAnchor(uuid) }
                     if (scope !== s || frozen || requestIds[uuid] != requestId || root.scene == null) return@launch
+                    // Convert at commit time; the Stage/container can change while IO loads.
+                    val position = root.convertPositionFrom(anchor.transform.position, null)
+                    val rotation = root.convertRotationFrom(anchor.transform.rotation.toQuat(), null)
                     val snapshot = RoomCoverageSnapshot.create(mesh.getPositions(), mesh.getTriangleIndices(), position, rotation)
                     val shape = ShapeResource.createStaticMesh(mesh)
                     val existing = meshes[uuid]
@@ -267,6 +324,10 @@ object MeshScanManager {
                 } finally {
                     // A cancelled older load must not erase the newer load's handle.
                     if (loadJobs[uuid] === coroutineContext[Job]) loadJobs.remove(uuid)
+                    if (scope === s && !samplingSnapshot && loadJobs.isEmpty()) {
+                        snapshotReady = true
+                        onCoverageChanged?.invoke()
+                    }
                 }
             }
         loadJobs.getValue(uuid).start()

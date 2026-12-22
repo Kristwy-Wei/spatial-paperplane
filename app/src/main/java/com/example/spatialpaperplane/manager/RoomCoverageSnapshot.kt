@@ -16,22 +16,33 @@ internal class RoomCoverageSnapshot private constructor(
         val edge2: Vector3,
         val inverseArea: Float,
     ) {
-        fun below(point: Vector3): Boolean {
+        fun heightBelow(point: Vector3): Float? {
             val x = point.x - origin.x
             val z = point.z - origin.z
             val u = (x * edge2.z - edge2.x * z) * inverseArea
             val v = (edge1.x * z - x * edge1.z) * inverseArea
             // Float32 transforms can put an edge point a few ulps outside a triangle.
-            if (u < -0.00001f || v < -0.00001f || u + v > 1.00001f) return false
+            if (u < -0.00001f || v < -0.00001f || u + v > 1.00001f) return null
             val y = origin.y + u * edge1.y + v * edge2.y
-            return y <= point.y + 0.001f
+            return y.takeIf { it <= point.y + 0.001f }
         }
     }
 
     fun coversBelow(point: Vector3): Boolean =
         point.x >= min.x - 0.001f && point.x <= max.x + 0.001f &&
             point.z >= min.z - 0.001f && point.z <= max.z + 0.001f &&
-            point.y >= min.y - 0.001f && surfaces.any { it.below(point) }
+            point.y >= min.y - 0.001f && surfaces.any { it.heightBelow(point) != null }
+
+    fun highestBelow(point: Vector3, maxDistance: Float = 3f): Float? {
+        if (point.x < min.x - 0.001f || point.x > max.x + 0.001f ||
+            point.z < min.z - 0.001f || point.z > max.z + 0.001f || point.y < min.y - 0.001f) return null
+        var highest: Float? = null
+        for (surface in surfaces) {
+            val y = surface.heightBelow(point) ?: continue
+            if (point.y - y <= maxDistance && (highest == null || y > highest)) highest = y
+        }
+        return highest
+    }
 
     companion object {
         fun create(positions: FloatArray, indices: IntArray, position: Vector3, rotation: Quat): RoomCoverageSnapshot {

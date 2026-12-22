@@ -1,0 +1,9 @@
+# Current verification · 2026-12-22
+
+The current change unifies every application-owned HUD content state through `ui/FlightPanelStyle.kt`: mint instruments and selection, champagne rewards/completion actions, ivory text and charcoal translucent expanded content. All states share324dp outer width,12dp padding/corners and Small native actions with8dp corners. The main HUD stays transparent; More expands inline, help replaces its content, and five aircraft retain equally sized3+2 rows. The existing single head-following Attachment remains.
+
+Ten interactive Preview states passed toggle, selection, disabled-state, width and overflow checks. Independent authored2D review passed after matching reward/completion colors, removing completed-ring direction guidance and aligning the collapse action. [Preview](../competition/pitch/hud-preview.html) · [Overview](../competition/pitch/unified-panel-overview.png) · [Style handoff](../competition/pitch/panel-style.md).
+
+Ordinary Release installation, actual native More/help/return, five selectors, original selection restoration, restart and exact displayed progress preservation passed. Source and non-truncated five-owner runtime audits returned zero errors; the current process had no fatal crash. Independent builds compared114 inputs and matched410 Debug/406 Release runtime entries. [Portable summary](current-summary.json) · [UI gate](unified-panels-final/gate.json).
+
+Room-preparation/wait/error appearance was checked in Preview and shared source without modifying actual room data. Hardware screenshots include foreground aircraft occlusion, so complete MR readability and physical input comfort remain unverified. Earlier35-check grip/ring evidence belongs to the preceding gameplay candidate; gameplay regression and30-minute soak were not rerun for this UI change. Original room images, logs and player preferences remain local. Formal submission is separate.

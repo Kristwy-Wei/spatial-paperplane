@@ -1,0 +1,11 @@
+{
+  "collection": "SUCCESS",
+  "overall": "SKIPPED",
+  "plannedSeconds": 12,
+  "runtimeAverageFps": 89.7,
+  "runtimeFreshSamples": 11,
+  "appAverageFps": null,
+  "appFreshSamples": 0,
+  "releaseSha256": "037152ff8db06bdca2bd51e856f4a948034b801c37a6a097aa60de96d9fe7c26",
+  "scope": "Historical279-check candidate; not current feedback-and-aim performance evidence"
+}

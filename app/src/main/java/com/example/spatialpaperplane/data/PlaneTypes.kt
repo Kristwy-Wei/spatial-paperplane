@@ -13,13 +13,25 @@ enum class PlaneType(
     val visualScale: Float,
 ) {
     CLASSIC("经典纸飞机", 1f, 0.38f, 1.20f, 1.0f),
-    GLIDER("滑翔机", 0.95f, 0.65f, 0.70f, 1.05f),
-    JET("喷气式", 1.12f, 0.30f, 1.50f, 0.9f);
+    GLIDER("滑翔机", 1f, 0.65f, 0.70f, 1.05f),
+    JET("喷气式", 1.12f, 0.74f, 0.60f, 0.9f),
+    FLYING_WING("飞翼式", 1.14f, 0.84f, 0.54f, 0.98f),
+    CRUISER("巡航式", 1.18f, 0.90f, 0.48f, 0.92f);
+
+    val shortName: String get() = when (this) {
+        CLASSIC -> "经典"
+        GLIDER -> "滑翔"
+        JET -> "喷气"
+        FLYING_WING -> "飞翼"
+        CRUISER -> "巡航"
+    }
 
     val unlockDistance: Float get() = when (this) {
         CLASSIC -> 0f
         GLIDER -> 15f
         JET -> 50f
+        FLYING_WING -> 90f
+        CRUISER -> 140f
     }
 }
 

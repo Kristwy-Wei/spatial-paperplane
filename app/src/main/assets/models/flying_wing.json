@@ -1,0 +1,111 @@
+{
+  "type": "FLYING_WING",
+  "sourceSha256": "17578e0b3d6f9de1ccf2a294c329c5a5a0b665b83d462a9e1920e068386c3834",
+  "assetSha256": "1d9ac6d8c5573ed852146649e82dd865a0f79aca0f8b32450d3dd4fac9ba3b8d",
+  "sourceBoundsMeters": [
+    [
+      -0.9404508471488953,
+      -0.4835755378007889,
+      -0.17527507990598679
+    ],
+    [
+      0.9396398067474365,
+      0.4822878837585449,
+      0.17773938924074173
+    ]
+  ],
+  "inspectedSourceNose": "+y",
+  "uniformScaleIntoPlaneLocalSpace": 0.30593646844291356,
+  "normalizedBounds": [
+    [
+      -0.28759413957595825,
+      -0.05400000140070915,
+      -0.14774642884731293
+    ],
+    [
+      0.28759413957595825,
+      0.05400000140070915,
+      0.14774642186965978
+    ]
+  ],
+  "triangleCount": 5876,
+  "groups": {
+    "GeneratedBody": 1126,
+    "PaperWingLeft": 2354,
+    "PaperWingRight": 2396,
+    "TailStabilizer": 0,
+    "TwinFinAirframe": 0
+  },
+  "finTriangles": 0,
+  "authoredWingPivots": {
+    "PaperWingRight": [
+      0.14249485462465808,
+      0.033390216543409984,
+      0.026859413180022287
+    ],
+    "PaperWingLeft": [
+      -0.14359443014892107,
+      0.03298606676121973,
+      0.02658505040016209
+    ]
+  },
+  "normalizedWingPivots": {
+    "PaperWingRight": [
+      0.0,
+      0.033390216543409984,
+      0.026859413180022287
+    ],
+    "PaperWingLeft": [
+      0.0,
+      0.03298606676121973,
+      0.02658505040016209
+    ]
+  },
+  "origin": "https://3d.bytedance.net/generate/agent",
+  "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor",
+  "orientationProof": {
+    "method": "actual narrow positive-Y nose opposite broad zigzag trailing edge",
+    "sourceNose": "+y",
+    "normalizedNosePoint": [
+      0.0003650899098368959,
+      0.045976505926451215,
+      -0.1477464220950258
+    ],
+    "normalizedTailPoint": [
+      0.002439720936811674,
+      0.03218574842236761,
+      0.13083490501568168
+    ]
+  },
+  "normalizedGripPoint": [
+    -2.710505431213761e-20,
+    -0.044954354196671834,
+    0.04
+  ],
+  "gripSurfaceProof": {
+    "group": "GeneratedBody",
+    "triangle": [
+      [
+        -5.1333325245650485e-05,
+        -0.049883659929037094,
+        0.04456157609820366
+      ],
+      [
+        -0.0009928299114108086,
+        -0.04125186428427696,
+        0.03720477223396301
+      ],
+      [
+        0.00038152499473653734,
+        -0.04357052221894264,
+        0.0384947843849659
+      ]
+    ],
+    "barycentric": [
+      0.28785757246100585,
+      0.18694112297902363,
+      0.5252013045599705
+    ],
+    "method": "lowest actual fuselage triangle at x=0, z=0.04"
+  }
+}

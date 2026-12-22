@@ -1,5 +1,7 @@
 package com.example.spatialpaperplane.quality
 
+import com.example.spatialpaperplane.ecs.systems.UnlockShowcaseFx
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -12,6 +14,10 @@ import com.example.spatialpaperplane.ecs.systems.GameplayManager
 import com.example.spatialpaperplane.ecs.systems.HandThrowSystem
 import com.example.spatialpaperplane.ecs.systems.GlideMotion
 import com.example.spatialpaperplane.ecs.systems.ThrowMotion
+import com.example.spatialpaperplane.ecs.systems.LandingChallenge
+import com.example.spatialpaperplane.ecs.systems.BalloonChallenge
+import com.example.spatialpaperplane.ecs.systems.BankShotChallenge
+import com.example.spatialpaperplane.ecs.systems.CatchCueFx
 import com.example.spatialpaperplane.manager.MeshScanManager
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.simulation.CollisionCastHitMode
@@ -28,9 +34,59 @@ import org.json.JSONObject
 class SelfTestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
+        execute(context, intent) { pending.finish() }
+    }
+
+    internal fun execute(context: Context, intent: Intent, onComplete: () -> Unit) {
         CoroutineScope(Dispatchers.Main).launch {
             try {
                 val command = intent.getStringExtra("command") ?: "snapshot"
+                if (command == "restore-progress") {
+                    withTimeout(10_000) { while (GameplayManager.cameraAnchor == null) delay(50) }
+                    PlayerProgressGuard.recover(context, intent.getStringExtra("progress"))
+                    context.filesDir.resolve("selftest-snapshot.json").writeText(snapshot().toString(2))
+                    return@launch
+                }
+                if (command == "landing-probe") {
+                    withTimeout(10_000) { while (!GameState.roomReady) delay(50) }
+                    LandingChallenge.nextTarget()
+                    val ready = LandingChallenge.prepare(force = true)
+                    context.filesDir.resolve("landing-probe.json").writeText(JSONObject()
+                        .put("pid", android.os.Process.myPid()).put("ready", ready)
+                        .put("summary", LandingChallenge.searchSummary).put("target", "${LandingChallenge.target}")
+                        .put("snapshot", snapshot()).toString(2))
+                    return@launch
+                }
+                if (command == "coordinate-probe") {
+                    val owner = GameplayManager.planeRoot.getParent() ?: error("No scene")
+                    val probe = com.pico.spatial.core.ecs.Entity()
+                    probe.components.set(com.pico.spatial.core.ecs.AnchorComponent(
+                        com.pico.spatial.core.ecs.anchor.AnchorTarget.createCameraTarget(),
+                        com.pico.spatial.core.ecs.AnchorComponent.TrackingMode.CONTINUOUS))
+                    owner.addChild(probe)
+                    try {
+                        val rows = JSONArray()
+                        repeat(10) {
+                            delay(100)
+                            rows.put(JSONObject().put("nativeCamera", owner.convertPositionFrom(Vector3.ZERO, probe).toString())
+                                .put("providerCamera", GameplayManager.cameraAnchor?.let { owner.convertPositionFrom(Vector3.ZERO, it) }.toString())
+                                .put("scanBounds", MeshScanManager.boundsSummary()))
+                        }
+                        val anchors = com.pico.spatial.sense.mesh.MeshTrackingManager.loadAllAnchors()
+                        val differences = anchors.mapNotNull { anchor ->
+                            val entity = MeshScanManager.root.getChildren().firstOrNull {
+                                it.getName() == "RoomMesh_${anchor.anchorUUID.toString().take(8)}"
+                            } ?: return@mapNotNull null
+                            val tx = entity.components[TransformComponent::class.java] ?: return@mapNotNull null
+                            (MeshScanManager.root.convertPositionFrom(anchor.transform.position, null) - tx.position).length()
+                        }
+                        context.filesDir.resolve("coordinate-probe.json").writeText(JSONObject()
+                            .put("pid", android.os.Process.myPid()).put("rows", rows)
+                            .put("anchorPosesCompared", differences.size).put("maxAnchorPoseDifference", differences.maxOrNull())
+                            .put("snapshotReady", MeshScanManager.snapshotReady).toString(2))
+                    } finally { probe.destroy() }
+                    return@launch
+                }
                 if (command == "soak") {
                     SoakSession.start(context, intent.getIntExtra("seconds", 1800),
                         intent.getStringExtra("profile") ?: "mixed")
@@ -153,7 +209,9 @@ class SelfTestReceiver : BroadcastReceiver() {
                     }
                     return@launch
                 }
-                if (command == "run") runTests(context) else {
+                if (command in listOf("run", "balloon-run", "feedback-run", "moving-grip-run"))
+                    runTests(context, command == "balloon-run", command in listOf("feedback-run","moving-grip-run"),
+                        command == "moving-grip-run") else {
                     if (command == "restore") {
                         GameState.coins = intent.getIntExtra("coins", GameState.coins)
                         GameState.saveProgress()
@@ -165,7 +223,16 @@ class SelfTestReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 context.filesDir.resolve("selftest-error.txt").writeText(e.stackTraceToString())
                 Log.e(TAG, "Selftest failed", e)
-            } finally { pending.finish() }
+                if (intent.getStringExtra("command") in listOf("run", "balloon-run", "feedback-run")) {
+                    val file = context.filesDir.resolve("selftest.json")
+                    val previous = if (file.exists()) JSONObject(file.readText()) else JSONObject()
+                    previous.put("complete", false).put("error", e.stackTraceToString())
+                    file.writeText(previous.toString(2))
+                    PlayerProgressGuard.recover(context)
+                    HandState.testInput = false
+                    Log.i(TAG, "SELFTEST ABORTED")
+                }
+            } finally { onComplete() }
         }
     }
 
@@ -188,6 +255,8 @@ class SelfTestReceiver : BroadcastReceiver() {
             .put("roomCalibrationReturns", GameState.roomCalibrationReturns)
             .put("roomCalibrationError", GameState.roomCalibrationError)
             .put("totalDistance", GameState.totalDistance)
+            .put("balloons", BalloonChallenge.count()).put("balloonPlacement", BalloonChallenge.searchSummary)
+            .put("balloonScore", GameState.currentBalloonScore).put("balloonsPopped", GameState.currentBalloonsPopped)
             .put("unlockedPlanes", JSONArray(GameState.unlockedPlanes.filterValues { it }.keys.map { it.name }))
             .put("lastLaunchSpeed", GameState.lastLaunchSpeed)
             .put("releaseDiagnostics", JSONArray((if (includeHandDiagnostics) HandThrowSystem.releaseDiagnostics() else emptyList()).map { row ->
@@ -222,7 +291,8 @@ class SelfTestReceiver : BroadcastReceiver() {
             }))
     }
 
-    private suspend fun runTests(context: Context) {
+    private suspend fun runTests(context: Context, balloonsOnly: Boolean = false, feedbackOnly: Boolean = false,
+        movingGripOnly: Boolean = false) {
         check(!HandState.testInput) { "A selftest is already running" }
         val runId = System.currentTimeMillis()
         context.filesDir.resolve("selftest.json").writeText(JSONObject().put("runId", runId)
@@ -240,9 +310,14 @@ class SelfTestReceiver : BroadcastReceiver() {
             throw e
         }
         check(GameState.meshCount > 0) { "No scanned room meshes" }
+        if (PlayerProgressGuard.recover(context)) {
+            withTimeout(10_000) { while (!GameState.roomReady) delay(50) }
+        }
+        PlayerProgressGuard.backup(context)
         val results = JSONArray()
         var error: String? = null
         val savedCoins = GameState.coins; val savedBest = GameState.bestDistance
+        val savedLifetimeCoins = GameState.lifetimeCoins
         val savedType = GameState.currentPlane; val savedHelp = GameState.showHelp
         val savedResult = GameState.lastResult
         val savedLastDistance = GameState.lastFlightDistance
@@ -251,179 +326,40 @@ class SelfTestReceiver : BroadcastReceiver() {
         val savedUnlocked = GameState.unlockedPlanes.toMap()
         val savedRecord = GameState.lastFlightWasRecord
         val savedUnlockMessage = GameState.lastUnlockMessage
+        val savedUnlockRevision = GameState.unlockRevision
+        val savedUnlockedPlane = GameState.lastUnlockedPlane
+        val savedGrowthMessage = GameState.lastGrowthMessage
+        val savedChallenge = GameState.challengeIndex
+        val savedChallengeCompleted = GameState.lastChallengeCompleted
+        val savedChallengeTarget = GameState.lastChallengeTarget
+        val savedLandingHits = GameState.landingHits
+        val savedLandingHit = GameState.lastLandingHit
+        val savedBounceCount = GameState.lastBounceCount
+        val savedTrickBonus = GameState.lastTrickBonus
+        val savedBounceBonus = GameState.lastBounceBonus
+        val savedBounceRevision = GameState.bounceRevision
+        val savedBalloonState = listOf(GameState.currentBalloonsPopped, GameState.currentBalloonScore,
+            GameState.lastBalloonsPopped, GameState.lastBalloonScore, GameState.bestBalloonScore,
+            GameState.balloonRevision, GameState.lastBalloonPoints)
+        val savedAirRing = GameState.airRingCleared
+        val savedRingDirection = GameState.ringDirection
+        val savedInteraction=listOf(GameState.currentRoutePops,GameState.routeTargetCount,GameState.bankShotBonus,GameState.bankShotRevision)
+        val savedCatchCue=GameState.catchCueActive
         HandState.testInput = true
         GameState.upgrades.clear()
         fun record(name: String, passed: Boolean, evidence: Any) {
             results.put(JSONObject().put("name", name).put("passed", passed).put("evidence", evidence))
             Log.i(TAG, "$name ${if (passed) "PASS" else "FAIL"}: $evidence")
+            val checkpoint = JSONObject().put("runId",runId).put("pid",android.os.Process.myPid())
+                .put("complete",false).put("error",JSONObject.NULL).put("checkCount",results.length()).put("latestCheck",name)
+            val temp = context.filesDir.resolve("selftest-checkpoint.tmp")
+            temp.writeText(checkpoint.toString())
+            check(temp.renameTo(context.filesDir.resolve("selftest.json"))) { "Cannot checkpoint selftest" }
         }
         try {
-            record("default-entry-has-no-help-gate", !GameState.showHelp && GameplayManager.canThrow() && GameState.roomReady,
-                "Normal launch state before any guide override; help=$savedHelp ${GameState.roomReadStatus}")
-            val hud = GameplayManager.planeRoot.getParent()?.getChildren()?.firstOrNull {
-                it.components[com.pico.spatial.core.ecs.AccessibilityComponent::class.java]?.label == "飞行状态"
-            }
-            val hudAnchor = hud?.components?.get(com.pico.spatial.core.ecs.AnchorComponent::class.java)
-            record("hud-uses-continuous-camera-following", hudAnchor?.trackingMode ==
-                com.pico.spatial.core.ecs.AnchorComponent.TrackingMode.CONTINUOUS &&
-                (hudAnchor.positionOffset-Vector3(0f,0.36f,-1.2f)).length() < 0.001f,
-                "Native camera AnchorComponent mode=${hudAnchor?.trackingMode} offset=${hudAnchor?.positionOffset}; not a physical head-motion test")
-            record("flight-audio-prepared-before-release", GameplayManager.flightAudioPrepared() && !GameplayManager.audioIsPlaying(),
-                "Audio decoded before grab/release; prepared=${GameplayManager.flightAudioPrepared()}")
-            val entryPlane = checkNotNull(GameplayManager.getCurrentPlane())
-            val entryTransform = checkNotNull(entryPlane.components[TransformComponent::class.java])
-            val entryRoot = GameplayManager.planeRoot
-            val realSurface = entryRoot.scene!!.rayCast(entryTransform.position + Vector3(0f,0.5f,0f),
-                Vector3(0f,-1f,0f),2f,CollisionCastHitMode.NEAREST,
-                CollisionGroup(GameConfig.GROUP_SPATIAL_MESH),entryRoot).results.first()
-            entryTransform.position = realSurface.position - Vector3(0f,0.1f,0f)
-            GameState.planeGrabbed = false
-            GameplayManager.onScanCoverageChanged()
-            record("idle-plane-rests-above-real-scanned-surface", MeshScanManager.isRoomMesh(realSurface.entity) &&
-                entryTransform.position.y > realSurface.position.y + 0.1f && MeshScanManager.contains(entryTransform.position,entryRoot),
-                "surface=${realSurface.position} plane=${entryTransform.position}")
-            val entryPosition = entryTransform.position
-            repeat(8) { SyntheticHands.feedHand(entryPosition, true, true); delay(16) }
-            record("default-entry-grab", GameState.planeGrabbed && GameplayManager.getCurrentPlane() === entryPlane, snapshot())
-            HandState.right = null; HandState.left = null
-            GameState.showHelp = true
-            GameplayManager.spawnPlane(forceRespawn = true)
-            val helpPlane = checkNotNull(GameplayManager.getCurrentPlane())
-            val helpPosition = checkNotNull(helpPlane.components[TransformComponent::class.java]).position
-            repeat(8) { SyntheticHands.feedHand(helpPosition, true, true); delay(16) }
-            record("optional-help-does-not-block-grab", GameState.showHelp && GameState.planeGrabbed &&
-                GameplayManager.getCurrentPlane() === helpPlane, snapshot())
-            GameState.showHelp = false
-            for (right in listOf(false, true)) {
-                HandState.right = null; HandState.left = null
-                GameplayManager.spawnPlane(forceRespawn = true)
-                val selected = checkNotNull(GameplayManager.getCurrentPlane())
-                val position = checkNotNull(selected.components[TransformComponent::class.java]).position
-                repeat(8) {
-                    SyntheticHands.feedHand(position + Vector3(0.5f,0f,0f), false, !right, keepOther = true)
-                    SyntheticHands.feedHand(position, true, right, keepOther = true)
-                    delay(16)
-                }
-                record("both-hands-select-pinching-$right", GameState.planeGrabbed &&
-                    GameState.handLabel == if (right) "右手已识别" else "左手已识别", snapshot())
-            }
-            HandState.right = null; HandState.left = null
-            GameplayManager.spawnPlane(forceRespawn = true)
-            val softPinchPlane = checkNotNull(GameplayManager.getCurrentPlane())
-            val softPinchPosition = checkNotNull(softPinchPlane.components[TransformComponent::class.java]).position
-            repeat(8) { SyntheticHands.feedHand(softPinchPosition,true,true,pinchStrength=0.75f);delay(16) }
-            repeat(4) { SyntheticHands.feedHand(softPinchPosition,true,true,pinchStrength=0.65f);delay(16) }
-            record("soft-pinch-acquires-and-relaxed-grip-remains-held", GameState.planeGrabbed &&
-                GameplayManager.getCurrentPlane() === softPinchPlane &&
-                softPinchPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == true,
-                "0.75 acquires, 0.65 remains held; release still requires 0.4")
-            SyntheticHands.feedHand(softPinchPosition,true,true)
-            val capturedFrame = HandState.snapshot()
-            val selectedRight = capturedFrame.right
-            SyntheticHands.feedHand(softPinchPosition+Vector3(0.01f,0f,0f),true,true)
-            val nextFrame = HandState.snapshot()
-            record("captured-hand-frame-stays-coherent-after-publish", selectedRight != null &&
-                selectedRight === capturedFrame.right && selectedRight !== nextFrame.right &&
-                capturedFrame.timeNs < nextFrame.timeNs,
-                "New provider frame changes its hand object; cached frame retains pose identity and its matching time")
-            record("bounded-hand-diagnostic-has-positions", HandThrowSystem.diagnostics().size in 1..48 &&
-                HandThrowSystem.diagnostics().any { it.handPosition != null && it.planePosition != null && it.distance != null },
-                HandThrowSystem.diagnostics().last().toString())
-            HandState.right = null; HandState.left = null
-            fun glide(type: PlaneType, hz: Int): Pair<Vector3, Vector3> {
-                var velocity = Vector3(0f,1f,-4.5f)
-                var position = Vector3.ZERO
-                repeat(hz * 2) {
-                    val previous = velocity
-                    velocity = GlideMotion.velocity(previous, type, 1f, 1f / hz)
-                    position += (previous + velocity) * (0.5f / hz)
-                }
-                return position to velocity
-            }
-            val classic60 = glide(PlaneType.CLASSIC,60)
-            val classic90 = glide(PlaneType.CLASSIC,90)
-            val glider90 = glide(PlaneType.GLIDER,90)
-            record("glide-stable-at-60-and-90-hz", (classic60.first - classic90.first).length() < 0.04f,
-                "60=${classic60.first} 90=${classic90.first}")
-            val slow = GlideMotion.velocity(Vector3(0f,0f,-1f),PlaneType.CLASSIC,1f,1f/90f)
-            val fast = GlideMotion.velocity(Vector3(0f,0f,-5f),PlaneType.CLASSIC,1f,1f/90f)
-            record("low-speed-loses-lift-naturally", slow.y < -0.09f && fast.y > slow.y + 0.08f,
-                "slow=$slow fast=$fast; gravity is active, lift depends on airflow")
-            fun landedRange(type: PlaneType): Float {
-                var velocity = Vector3(0f,1f,-4.5f)
-                var position = Vector3(0f,1.5f,0f)
-                repeat(720) {
-                    val before = velocity
-                    velocity = GlideMotion.velocity(before,type,1f,1f/90f)
-                    position += (before+velocity) * (0.5f/90f)
-                    if (position.y <= 0f) return -position.z
-                }
-                error("Aircraft did not land within the flight lifetime")
-            }
-            val classicRange = landedRange(PlaneType.CLASSIC)
-            val gliderRange = landedRange(PlaneType.GLIDER)
-            record("glider-keeps-more-height-and-ground-range", gliderRange > classicRange * 1.1f && glider90.first.y > classic90.first.y,
-                "same release height/velocity, full range: classic=$classicRange glider=$gliderRange; two-second height classic=${classic90.first.y} glider=${glider90.first.y}")
-            val turned = GlideMotion.orientation(Quat.identity(), Vector3(4f,-1f,0f),1f/90f)
-            val directionChange = (turned.rotateVector(Vector3(0f,0f,-1f)) - Vector3(0f,0f,-1f)).length()
-            record("flight-heading-eases-without-snap", directionChange in 0.01f..0.15f,
-                "first-frame direction change=$directionChange")
-            fun samples(speed: Float, hz: Int, noise: Boolean = false): List<ThrowMotion.Sample> =
-                (0..(hz / 10).coerceAtLeast(3)).map { i ->
-                    val time = i / hz.toFloat()
-                    ThrowMotion.Sample(Vector3(2f + speed * time + (if (noise && i % 2 == 0) 0.001f else 0f),1f,-3f),
-                        1_000_000_000L + (time * 1_000_000_000L).toLong())
-                }
-            val releaseSpeeds = listOf(1.5f,3f,5.5f).map {
-                ThrowMotion.launchVelocity(Vector3(0f,0.2f,-it),PlaneType.CLASSIC,1f).length()
-            }
-            record("release-speed-proportional-without-base-thrust", releaseSpeeds[1] > releaseSpeeds[0] * 1.8f &&
-                releaseSpeeds[2] > releaseSpeeds[1] * 1.7f &&
-                ThrowMotion.launchVelocity(Vector3.ZERO,PlaneType.JET,1.5f).length() == 0f, releaseSpeeds)
-            val direction = Vector3(2f,1f,-3f)
-            val launch = ThrowMotion.launchVelocity(direction,PlaneType.GLIDER,1.3f)
-            record("release-direction-and-angle-preserved", (launch / launch.length() - direction / direction.length()).length() < 0.001f,
-                "hand=$direction launch=$launch")
-            val noisy = ThrowMotion.estimateVelocity(samples(3f,90,true))
-            record("release-velocity-regression-tolerates-small-jitter", (noisy - Vector3(3f,0f,0f)).length() < 0.1f,noisy)
-            val at30 = ThrowMotion.estimateVelocity(samples(3f,30))
-            val at90 = ThrowMotion.estimateVelocity(samples(3f,90))
-            record("release-velocity-independent-of-tracking-cadence", (at30-at90).length() < 0.01f, "30=$at30 90=$at90")
-            val lowRate = ThrowMotion.estimateVelocity(listOf(ThrowMotion.Sample(Vector3.ZERO,1_000_000_000L),
-                ThrowMotion.Sample(Vector3(0f,0f,-0.15f),1_050_000_000L)))
-            record("two-valid-low-rate-frames-retain-throw-velocity", (lowRate-Vector3(0f,0f,-3f)).length() < 0.001f,
-                "Two frames 50 ms apart: $lowRate")
-            record("insufficient-release-history-has-no-impulse", ThrowMotion.estimateVelocity(emptyList()).length() == 0f &&
-                ThrowMotion.estimateVelocity(samples(3f,90).take(2)).length() == 0f, "No invented launch when tracking history is insufficient")
-            fun range(speed: Float, glideBonus: Float = 1f): Float {
-                var velocity = Vector3(0f,speed * 0.18f,-speed * 0.984f)
-                var position = Vector3(0f,1.5f,0f)
-                repeat(720) {
-                    val before = velocity
-                    velocity = GlideMotion.velocity(before,PlaneType.CLASSIC,glideBonus,1f/90f)
-                    position += (before+velocity) * (0.5f/90f)
-                    if (position.y <= 0f) return -position.z
-                }
-                return -position.z
-            }
-            val ranges = listOf(1.5f,3f,5.5f).map(::range)
-            record("three-strengths-produce-distinct-natural-ranges", ranges[1] > ranges[0] * 1.8f && ranges[2] > ranges[1] * 2f,
-                "Same height/angle, mathematical free flight to ground (no rendered fake room): $ranges")
-            record("glide-upgrade-improves-natural-range", range(3f,1.6f) > range(3f) * 1.1f,
-                "base=${range(3f)} upgrade=${range(3f,1.6f)}")
-            var energyPosition = Vector3(0f,1.5f,0f)
-            var energyVelocity = Vector3(0f,1f,-5f)
-            val initialEnergy = 0.5f * energyVelocity.length() * energyVelocity.length() + 9.81f * energyPosition.y
-            var peakEnergy = initialEnergy
-            repeat(180) {
-                val before = energyVelocity
-                energyVelocity = GlideMotion.velocity(before,PlaneType.CLASSIC,1f,1f/90f)
-                energyPosition += (before+energyVelocity) * (0.5f/90f)
-                peakEnergy = maxOf(peakEnergy,0.5f*energyVelocity.length()*energyVelocity.length()+9.81f*energyPosition.y)
-            }
-            val finalEnergy = 0.5f*energyVelocity.length()*energyVelocity.length()+9.81f*energyPosition.y
-            record("lift-does-not-create-flight-energy", peakEnergy <= initialEnergy + 0.01f && finalEnergy < initialEnergy,
-                "initial=$initialEnergy peak=$peakEnergy final=$finalEnergy")
+            if (!balloonsOnly && !feedbackOnly) {
+            InitialHandSelfChecks.run(::record, savedHelp, { snapshot() })
+            GlideMathSelfChecks.run(::record)
             val measuredStrengths = mutableListOf<Float>()
             for ((index,step) in listOf(0.012f,0.026f,0.05f).withIndex()) {
                 GameplayManager.spawnPlane(forceRespawn = true)
@@ -433,7 +369,10 @@ class SelfTestReceiver : BroadcastReceiver() {
                 repeat(12) { i -> SyntheticHands.feedHand(position + Vector3(0f,0.45f*(i+1)/12,0f),true,true);delay(16) }
                 repeat(8) { i -> SyntheticHands.feedHand(position + Vector3(0f,0.45f+i*step,0f),true,true);delay(16) }
                 SyntheticHands.feedHand(position + Vector3(0f,0.45f+8*step,0f),false,true)
-                delay(25)
+                withTimeoutOrNull(1000) {
+                    while (plane.components[PaperPlaneComponent::class.java]?.isBeingHeld == true &&
+                        GameplayManager.getCurrentPlane() === plane) delay(5)
+                }
                 measuredStrengths.add(GameState.lastLaunchSpeed)
                 record("real-ecs-release-strength-$index", GameplayManager.getCurrentPlane() === plane &&
                     plane.components[PaperPlaneComponent::class.java]?.isBeingHeld == false &&
@@ -443,333 +382,74 @@ class SelfTestReceiver : BroadcastReceiver() {
             }
             record("real-ecs-release-force-ordering", measuredStrengths[1] > measuredStrengths[0] * 1.4f &&
                 measuredStrengths[2] > measuredStrengths[1] * 1.4f, measuredStrengths)
-            GameState.currentPlane = PlaneType.CLASSIC
-            GameState.totalDistance = 0f
-            GameState.unlockedPlanes.clear();GameState.unlockedPlanes[PlaneType.CLASSIC]=true
-            record("locked-aircraft-cannot-be-selected", !GameplayManager.switchPlane(PlaneType.GLIDER) &&
-                GameState.currentPlane == PlaneType.CLASSIC,"Only classic starts unlocked")
-            GameState.totalDistance = 14.5f
-            GameState.recordFlight(0.4f,1)
-            record("aircraft-remains-locked-before-distance-milestone", !GameState.isUnlocked(PlaneType.GLIDER),GameState.totalDistance)
-            GameState.recordFlight(0.2f,1)
-            record("cumulative-distance-unlocks-glider-without-switching", GameState.isUnlocked(PlaneType.GLIDER) &&
-                GameState.currentPlane == PlaneType.CLASSIC && GameState.lastUnlockMessage.contains("滑翔机"),GameState.totalDistance)
-            GameState.recordFlight(35f,1)
-            GameState.recordFlight(0.1f,1)
-            record("distance-ledger-and-record-settlement", GameState.isUnlocked(PlaneType.JET) &&
-                GameState.totalDistance in 50.19f..50.21f && !GameState.lastFlightWasRecord && GameState.bestDistance >= 35f,
-                "total=${GameState.totalDistance} best=${GameState.bestDistance}")
-            GameState.totalDistance = savedTotalDistance
-            GameState.bestDistance = savedBest
-            GameState.coins = savedCoins
-            // All aircraft are enabled only in this synthetic harness to cover their real ECS behavior.
-            PlaneType.entries.forEach { GameState.unlockedPlanes[it]=true }
-            val floor = floatArrayOf(0f,0f,0f, 2f,0f,0f, 2f,0f,1f, 1f,0f,1f, 1f,0f,2f, 0f,0f,2f)
-            val faces = intArrayOf(0,1,3, 1,2,3, 0,3,5, 3,4,5)
-            val footprint = com.example.spatialpaperplane.manager.RoomCoverageSnapshot.create(floor, faces, Vector3.ZERO, Quat.identity())
-            record("scan-footprint-keeps-concave-gap", footprint.coversBelow(Vector3(0.25f,1f,0.25f)) &&
-                footprint.coversBelow(Vector3(0.25f,1f,1.75f)) && !footprint.coversBelow(Vector3(1.75f,1f,1.75f)) &&
-                !footprint.coversBelow(Vector3(0.25f,-0.1f,0.25f)), "L-shaped footprint; no rendered synthetic room")
-            val offset = Vector3(3f,0.5f,-2f); val rotation = Quat(Vector3.UP,0.7f)
-            val transformed = com.example.spatialpaperplane.manager.RoomCoverageSnapshot.create(floor, faces, offset, rotation)
-            val coveredPoint = offset + rotation.rotateVector(Vector3(0.25f,1f,0.25f))
-            record("scan-snapshot-repeatable-transform", (1..1000).all { transformed.coversBelow(coveredPoint) } &&
-                !transformed.coversBelow(offset + rotation.rotateVector(Vector3(1.75f,1f,1.75f))), "1000 identical queries after translation and rotation")
-            record("loaded-room-id-matching", MeshScanManager.root.getChildren().all { MeshScanManager.isRoomMesh(it) },
-                "${GameState.meshCount} loaded room entities")
-            MeshScanManager.setPreviewVisible(false)
-            record("hidden-mesh-retains-collision", MeshScanManager.root.getChildren().all {
-                it.components[com.pico.spatial.core.ecs.ModelComponent::class.java]?.isVisible == false &&
-                    it.components[com.pico.spatial.core.ecs.CollisionComponent::class.java] != null
-            }, "Only rendering is hidden; collision components remain")
-            MeshScanManager.setPreviewVisible(true)
-            record("mesh-preview-can-be-enabled", MeshScanManager.root.getChildren().all {
-                it.components[com.pico.spatial.core.ecs.ModelComponent::class.java]?.isVisible == true
-            }, "Loaded real geometry is visible")
-            MeshScanManager.setPreviewVisible(false)
-            var frozenRoomSignature: List<String>? = null
-            fun roomSignature() = MeshScanManager.root.getChildren().sortedBy { it.id }.map {
-                val tx = checkNotNull(it.components[TransformComponent::class.java])
-                val mesh = checkNotNull(it.components[com.pico.spatial.core.ecs.ModelComponent::class.java]?.mesh)
-                "${it.id}:${tx.position}:${tx.quaternion}:${mesh.getTriangleCount()}"
-            }
-            for (type in PlaneType.entries) {
-                for (right in listOf(true, false)) {
-                    GameplayManager.switchPlane(type)
-                    delay(100)
-                    val plane = GameplayManager.getCurrentPlane() ?: error("No plane")
-                    val comp = plane.components[PaperPlaneComponent::class.java] ?: error("No component")
-                    val tx = plane.components[TransformComponent::class.java] ?: error("No transform")
-                    val grabPosition = tx.position
-                    // Lift from the resting headset's desk height into clear space while holding.
-                    val start = grabPosition + Vector3(0f, 0.65f, 0f)
-                    val root = GameplayManager.planeRoot
-                    val scene = root.scene ?: error("No scene")
-                    val dirs = listOf(Vector3(1f,0f,0f), Vector3(-1f,0f,0f), Vector3(0f,0f,1f),
-                        Vector3(0f,0f,-1f), Vector3(0f,-1f,0f))
-                    val candidates = dirs.mapNotNull { dir ->
-                        if (!(0..7).all { MeshScanManager.contains(start + dir * (it * 0.018f), root) })
-                            return@mapNotNull null
-                        scene.rayCast(start, dir, 8f, CollisionCastHitMode.NEAREST,
-                            CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), root).results.firstOrNull()
-                            ?.takeIf { MeshScanManager.isRoomMesh(it.entity) && it.distance > 0.45f }
-                            ?.let { dir to it }
-                    }
-                    val target = candidates.filter { it.first.y == 0f }.minByOrNull { it.second.distance }
-                        ?: candidates.minByOrNull { it.second.distance } ?: error("No real mesh within 8m")
-                    record("${type.name}-$right-room-target", true, "${target.second.entity.getName()} ${target.second.distance}m")
-                    repeat(8) { SyntheticHands.feedHand(grabPosition, true, right); delay(16) }
-                    record("${type.name}-$right-grab", GameState.status.startsWith("已抓住"), snapshot())
-                    if (frozenRoomSignature == null) frozenRoomSignature = roomSignature()
-                    repeat(15) { i -> SyntheticHands.feedHand(grabPosition + Vector3(0f, 0.65f * (i + 1) / 15, 0f), true, right); delay(16) }
-                    val direction = target.first
-                    repeat(7) { i -> SyntheticHands.feedHand(start + direction * (i * 0.018f), true, right); delay(16) }
-                    val launchPos = start + direction * 0.126f
-                    val before = GameState.coins
-                    repeat(3) { SyntheticHands.feedHand(launchPos, false, right); delay(16) }
-                    withTimeoutOrNull(1000) {
-                        while (comp.isBeingHeld && GameplayManager.getCurrentPlane() === plane) delay(10)
-                    }
-                    record("${type.name}-$right-release", !comp.isBeingHeld, snapshot())
-                    var moved = (tx.position - launchPos).length()
-                    var frames = 0
-                    while (!comp.isBeingHeld && !comp.hasHitMesh && frames++ < 480) {
-                        moved = maxOf(moved, (tx.position - launchPos).length())
-                        delay(16)
-                    }
-                    moved = maxOf(moved, (tx.position - launchPos).length())
-                    record("${type.name}-$right-motion", moved > 0.05f, "movement=$moved meters")
-                    record("${type.name}-$right-real-mesh-hit", comp.endReason == FlightEnd.MESH_HIT &&
-                        GameState.coins == before + 3 + GameState.currentDistance.toInt(),
-                        "${GameState.lastResult}; coins=$before->${GameState.coins}; time=${comp.flightTime}")
-                    withTimeout(2000) { while (GameplayManager.getCurrentPlane() === plane) delay(20) }
-                    record("${type.name}-$right-respawn", GameplayManager.getCurrentPlane() !== plane,
-                        snapshot())
-                    HandState.right = null; HandState.left = null
-                }
-            }
-            record("room-geometry-stays-fixed-during-play", MeshScanManager.frozen &&
-                frozenRoomSignature == roomSignature(), "Real mesh IDs, poses and triangle counts stable across six throws")
-            // Horizontal flights exercise distance scoring, not just a vertical hit on furniture.
-            for (type in PlaneType.entries) {
-                GameplayManager.switchPlane(type)
-                delay(100)
-                val plane = GameplayManager.getCurrentPlane()!!
-                val comp = plane.components[PaperPlaneComponent::class.java]!!
-                val tx = plane.components[TransformComponent::class.java]!!
-                val grabPosition = tx.position
-                repeat(8) { SyntheticHands.feedHand(grabPosition, true, true); delay(16) }
-                repeat(15) { i -> SyntheticHands.feedHand(grabPosition + Vector3(0f, 0.65f * (i + 1) / 15, 0f), true, true); delay(16) }
-                val start = grabPosition + Vector3(0f, 0.65f, 0f)
-                val coinsBefore = GameState.coins
-                repeat(7) { i -> SyntheticHands.feedHand(start + Vector3(0f, 0f, -i * 0.018f), true, true); delay(16) }
-                SyntheticHands.feedHand(start + Vector3(0f, 0f, -0.126f), false, true)
-                delay(20)
-                record("${type.name}-spatial-flight-audio", GameplayManager.audioIsPlaying(), snapshot())
-                if (type == PlaneType.CLASSIC) {
-                    val emitter = plane.components[com.pico.spatial.core.ecs.ObjectAudioComponent::class.java]
-                    record("flight-emitter-attached-and-audible-gain", emitter != null && emitter.volume > 0.1f &&
-                        emitter.distanceAttenuationMode == com.pico.spatial.core.ecs.audio.DistanceAttenuationMode.FIXED,
-                        "Native positional emitter on moving plane; volume=${emitter?.volume}")
-                }
-                var frames = 0
-                while (!comp.hasHitMesh && frames++ < 500) delay(16)
-                record("${type.name}-horizontal-distance", GameState.currentDistance > 0.1f,
-                    "distance=${GameState.currentDistance} ${GameState.lastResult}")
-                record("${type.name}-stops-in-scanned-room", comp.hasHitMesh && MeshScanManager.contains(tx.position), snapshot())
-                record("${type.name}-distance-coins", GameState.coins > coinsBefore, snapshot())
-                withTimeout(2000) { while (GameplayManager.getCurrentPlane() === plane) delay(20) }
-                HandState.right = null; HandState.left = null
-            }
-            // A head transform change must not move an already placed world-space plane.
-            GameplayManager.spawnPlane(forceRespawn = true)
-            val fixedPlane = checkNotNull(GameplayManager.getCurrentPlane())
-            val fixedTx = checkNotNull(fixedPlane.components[TransformComponent::class.java])
-            val root = GameplayManager.planeRoot
-            val head = checkNotNull(GameplayManager.cameraAnchor)
-            val headTx = checkNotNull(head.components[TransformComponent::class.java])
-            val savedHeadPosition = headTx.position
-            val savedHeadRotation = headTx.quaternion
-            val fixedWorldPosition = root.convertPositionTo(fixedTx.position, null)
-            val forward = Vector3(0f, 0f, -1f)
-            val fixedWorldForward = root.convertRotationTo(fixedTx.quaternion, null).rotateVector(forward)
-            val oldHeadRelative = head.convertPositionFrom(fixedWorldPosition, null)
-            try {
-                headTx.position = savedHeadPosition + Vector3(0.45f, 0.1f, 0.2f)
-                val translatedHeadRelative = head.convertPositionFrom(fixedWorldPosition, null)
-                val rotated = Quat(Vector3.UP, 0.6f)
-                headTx.quaternion = if ((rotated.rotateVector(forward) - savedHeadRotation.rotateVector(forward)).length() > 0.1f)
-                    rotated else Quat(Vector3.UP, 1.2f)
-                val newWorldPosition = root.convertPositionTo(fixedTx.position, null)
-                val newWorldForward = root.convertRotationTo(fixedTx.quaternion, null).rotateVector(forward)
-                record("head-motion-keeps-plane-in-world", (newWorldPosition - fixedWorldPosition).length() < 0.001f &&
-                    (newWorldForward - fixedWorldForward).length() < 0.001f &&
-                    (translatedHeadRelative - oldHeadRelative).length() > 0.4f,
-                    "worldMovement=${(newWorldPosition - fixedWorldPosition).length()} worldDirectionChange=${(newWorldForward - fixedWorldForward).length()} headRelativeMovement=${(translatedHeadRelative - oldHeadRelative).length()}; synthetic head position and rotation")
-            } finally { headTx.position = savedHeadPosition; headTx.quaternion = savedHeadRotation }
-
-            // The other hand opening must not release the hand that owns the grab.
-            val ownedPlane = fixedPlane
-            val ownedPosition = fixedTx.position
-            repeat(8) { SyntheticHands.feedHand(ownedPosition, true, true); delay(16) }
-            repeat(4) {
-                SyntheticHands.feedHand(ownedPosition + Vector3(0.1f, 0f, 0f), false, false, keepOther = true)
-                SyntheticHands.feedHand(ownedPosition, true, true, keepOther = true)
-                delay(16)
-            }
-            record("other-hand-cannot-release-grab", GameplayManager.getCurrentPlane() === ownedPlane &&
-                ownedPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == true &&
-                GameState.status.startsWith("已抓住"), snapshot())
-            GameplayManager.spawnPlane(forceRespawn = true)
-            val offsetPlane = checkNotNull(GameplayManager.getCurrentPlane())
-            val offsetTx = checkNotNull(offsetPlane.components[TransformComponent::class.java])
-            val originalPosition = offsetTx.position
-            val grip = originalPosition + Vector3(0.06f,0f,0f)
-            repeat(8) { SyntheticHands.feedHand(grip,true,true); delay(16) }
-            val movedGrip = grip + Vector3(0.03f,0f,0f)
-            repeat(6) {
-                SyntheticHands.feedHand(movedGrip,true,true,palmRotation=Quat(Vector3(0f,0f,1f),1.2f))
-                delay(16)
-            }
-            record("grab-keeps-offset-and-level-plane", GameplayManager.getCurrentPlane() === offsetPlane &&
-                (offsetTx.position - originalPosition - Vector3(0.03f,0f,0f)).length() < 0.003f &&
-                offsetTx.quaternion.rotateVector(Vector3.UP).y > 0.99f,
-                "Palm roll 1.2 radians; 6 cm grasp point inside aircraft bounds retained, paper remains level")
-            GameplayManager.spawnPlane(forceRespawn = true)
-            val assistedPlane = checkNotNull(GameplayManager.getCurrentPlane())
-            val assistedTx = checkNotNull(assistedPlane.components[TransformComponent::class.java])
-            val assistedStart = assistedTx.position
-            val gripDirection = assistedTx.quaternion.rotateVector(Vector3(1f,0f,0f))
-            val assistedGrip = assistedStart + gripDirection * 0.28f
-            repeat(8) { SyntheticHands.feedHand(assistedGrip,true,true);delay(16) }
-            val localGrip = assistedTx.quaternion.conjugate().rotateVector(assistedTx.position-assistedGrip)
-            val halfSize = com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory.collisionSize(
-                checkNotNull(assistedPlane.components[PaperPlaneComponent::class.java]).planeType) * 0.5f
-            record("assisted-grab-keeps-fingers-on-aircraft-bounds", GameState.planeGrabbed &&
-                kotlin.math.abs(localGrip.x) <= halfSize.x + 0.003f && kotlin.math.abs(localGrip.z) <= halfSize.z + 0.003f,
-                "local grasp=$localGrip half aircraft bounds=$halfSize")
-            val assistedBefore = assistedTx.position
-            SyntheticHands.feedHand(assistedGrip+gripDirection*0.06f,true,true)
-            delay(25)
-            record("fast-held-motion-follows-without-smoothing-lag", (assistedTx.position-assistedBefore-gripDirection*0.06f).length() < 0.003f,
-                "movement=${assistedTx.position-assistedBefore}")
-            GameplayManager.spawnPlane(forceRespawn = true)
-            val recoilPlane = checkNotNull(GameplayManager.getCurrentPlane())
-            val recoilTx = checkNotNull(recoilPlane.components[TransformComponent::class.java])
-            val recoilGrab = recoilTx.position
-            repeat(8) { SyntheticHands.feedHand(recoilGrab,true,true); delay(16) }
-            repeat(15) { i -> SyntheticHands.feedHand(recoilGrab + Vector3(0f,0.65f*(i+1)/15,0f),true,true); delay(16) }
-            val raised = recoilGrab + Vector3(0f,0.65f,0f)
-            repeat(7) { i -> SyntheticHands.feedHand(raised+Vector3(0f,0f,-i*0.018f),true,true);delay(16) }
-            val beforeOpen = recoilTx.position
-            SyntheticHands.feedHand(raised+Vector3(2f,0f,0f),true,true,pinchStrength=0.5f)
-            delay(25)
-            SyntheticHands.feedHand(raised+Vector3(2f,0f,0f),false,true)
-            withTimeoutOrNull(1000) {
-                while (recoilPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == true &&
-                    GameplayManager.getCurrentPlane() === recoilPlane) delay(10)
-            }
-            record("release-excludes-finger-opening-recoil", GameplayManager.getCurrentPlane() === recoilPlane &&
-                recoilPlane.components[PaperPlaneComponent::class.java]?.isBeingHeld == false &&
-                (recoilTx.position-beforeOpen).length() < 0.5f,
-                "Partially open and fully open frames shift 2 meters sideways; last held pose stays in the room")
-            val releaseReceipt = HandThrowSystem.releaseDiagnostics().lastOrNull()
-            record("partial-opening-does-not-change-throw-direction", releaseReceipt != null &&
-                kotlin.math.abs(releaseReceipt.launchVelocity.x) < 0.2f && releaseReceipt.launchVelocity.z < -0.3f,
-                "launch=${releaseReceipt?.launchVelocity}")
-            record("release-receipt-records-input-source-and-sample-age", releaseReceipt?.synthetic == true &&
-                releaseReceipt.samples >= 2 && releaseReceipt.sampleSpanMs >= 25f && releaseReceipt.newestSampleAgeMs >= 10f,
-                releaseReceipt.toString())
+            record("first-throw-excludes-drop-and-vertical-fall", !FlightGoals.isFirstThrow(0f,0f) &&
+                !FlightGoals.isFirstThrow(0.01f,3f), "A drop or vertical fall does not finish the first-throw goal")
+            record("first-throw-accepts-short-natural-flight", FlightGoals.isFirstThrow(0.25f,0.4f),
+                "0.25 horizontal meters with measured release speed 0.4 m/s is enough")
+            ScoreCoverageSelfChecks.run(::record, savedTotalDistance, savedBest, savedCoins, savedLifetimeCoins)
+            RoomContactsSelfChecks.run(::record, { snapshot() })
+            HorizontalFlightSelfChecks.run(::record, { snapshot() })
+            HeldInputSelfChecks.run(::record, { snapshot() })
+            LandingSelfChecks.run(::record) { snapshot() }
             HandState.right = null; HandState.left = null
-            GameState.coins = 200
-            for (upgrade in Upgrade.entries) {
-                val old = GameState.levelOf(upgrade); val price = GameState.costAtLevel(upgrade)
-                val before = GameState.coins
-                val bought = GameState.tryUpgrade(upgrade)
-                record("upgrade-${upgrade.name}", bought && GameState.levelOf(upgrade) == old + 1 &&
-                    GameState.coins == before - price, "level=${GameState.levelOf(upgrade)} coins=${GameState.coins}")
+            CoinGrowthSelfChecks.run(::record)
+            PlaneVisualSelfChecks.run(context, ::record)
+            CleanupFlightSelfChecks.run(::record, { snapshot() })
+            ComboSelfChecks.run(context, ::record)
+            NoseSelfChecks.run(context, ::record)
+            InputIntentSelfChecks.run(::record)
+            CatchSelfChecks.run(::record)
+            VisibilitySelfChecks.run(::record)
             }
-            GameState.coins = 0
-            record("cannot-buy-without-coins", !GameState.tryUpgrade(Upgrade.THROW_FORCE), GameState.coins)
-            GameplayManager.spawnPlane(forceRespawn = true)
-            val plane = GameplayManager.getCurrentPlane()!!
-            val start = plane.components[TransformComponent::class.java]!!.position
-            repeat(8) { SyntheticHands.feedHand(start, true, true); delay(16) }
-            HandState.right = null; HandState.left = null
-            delay(750)
-            record("lost-hand-cancels-without-launch", GameplayManager.getCurrentPlane() !== plane &&
-                GameplayManager.getCurrentPlane()?.components?.get(PaperPlaneComponent::class.java)?.isBeingHeld == true, snapshot())
-            val outsidePlane = checkNotNull(GameplayManager.getCurrentPlane())
-            val inside = checkNotNull(outsidePlane.components[TransformComponent::class.java]).position
-            val coinsBeforeOutside = GameState.coins
-            repeat(8) { SyntheticHands.feedHand(inside, true, true); delay(16) }
-            repeat(3) { SyntheticHands.feedHand(Vector3(100f, 100f, 100f), true, true); delay(16) }
-            SyntheticHands.feedHand(Vector3(100f, 100f, 100f), false, true)
-            delay(50)
-            record("outside-scan-release-is-cancelled", GameplayManager.getCurrentPlane() !== outsidePlane &&
-                GameplayManager.getCurrentPlane()?.components?.get(PaperPlaneComponent::class.java)?.isBeingHeld == true &&
-                GameState.coins == coinsBeforeOutside, snapshot())
-
-            GameplayManager.switchPlane(PlaneType.CLASSIC)
-            delay(100)
-            val touching = checkNotNull(GameplayManager.getCurrentPlane())
-            val touchingTx = checkNotNull(touching.components[TransformComponent::class.java])
-            val touchingComp = checkNotNull(touching.components[PaperPlaneComponent::class.java])
-            val touchingStart = touchingTx.position
-            repeat(8) { SyntheticHands.feedHand(touchingStart, true, true); delay(16) }
-            val contact = GameplayManager.planeRoot.scene!!.rayCast(touchingStart + Vector3(0f,0.65f,0f),
-                Vector3(0f,-1f,0f), 4f, CollisionCastHitMode.NEAREST,
-                CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), GameplayManager.planeRoot).results.first()
-            check(MeshScanManager.isRoomMesh(contact.entity))
-            val contactGrip = contact.position + Vector3(0f,
-                com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory.collisionSize(PlaneType.CLASSIC).y * 0.5f - 0.005f, 0f)
-            repeat(4) { SyntheticHands.feedHand(contactGrip, true, true); delay(16) }
-            SyntheticHands.feedHand(contactGrip, false, true)
-            withTimeout(1000) { while (!touchingComp.hasHitMesh) delay(10) }
-            record("held-contact-release-stops-at-mesh", touchingComp.endReason == FlightEnd.MESH_HIT,
-                "${contact.entity.getName()} ${GameState.lastResult}")
-            record("hit-audio-emits-at-real-contact", GameplayManager.lastHitAudioValid &&
-                GameplayManager.lastHitAudioPosition?.let { (it - contact.position).length() < 0.15f } == true,
-                "native hit emitter=${GameplayManager.lastHitAudioPosition} contact=${contact.position}")
-            val effectsBeforePause = GameplayManager.activeEffectCount()
-            GameplayManager.resetForPause()
-            record("pause-cleans-active-fx", effectsBeforePause > 0 && GameplayManager.activeEffectCount() == 0 &&
-                !GameplayManager.audioIsPlaying() && GameplayManager.getCurrentPlane() == null, "effects=$effectsBeforePause->0")
-            GameplayManager.resume(); GameplayManager.loadSounds(); GameplayManager.spawnPlane(forceRespawn = true)
-            val resumed = checkNotNull(GameplayManager.getCurrentPlane())
-            SyntheticHands.throwUpFromCurrentPlane()
-            record("pause-resume-audio-reloads", GameplayManager.audioIsPlaying(), snapshot())
-            val resumedComp = checkNotNull(resumed.components[PaperPlaneComponent::class.java])
-            check(!resumedComp.isBeingHeld && !resumedComp.hasHitMesh) { "No active flight to verify room restart" }
-            val oldRevision = MeshScanManager.coverageRevision
-            MeshScanManager.start(GameplayManager::onScanCoverageChanged)
-            withTimeout(5000) { while (GameState.meshCount == 0) delay(20) }
-            record("scan-restart-stops-stale-flight", resumedComp.endReason == FlightEnd.SCAN_CHANGED &&
-                resumedComp.velocity.length() == 0f && MeshScanManager.coverageRevision > oldRevision,
-                "revision=$oldRevision->${MeshScanManager.coverageRevision} reason=${resumedComp.endReason}")
-            delay(1200)
+            runRoomInteractionChecks(context, balloonsOnly, feedbackOnly, movingGripOnly, ::record)
         } catch (e: Exception) {
             error = e.stackTraceToString()
             record("execution-error", false, error)
         } finally {
-            HandState.testInput = false
             HandState.right = null; HandState.left = null
             HandState.hasRight = false; HandState.hasLeft = false; HandState.lastFrameNs = 0L
             GameState.handLabel = "未检测到手"; GameState.pinching = false
+            UnlockShowcaseFx.clear()
+            GameState.unlockRevision = savedUnlockRevision; GameState.lastUnlockedPlane = savedUnlockedPlane
             GameState.coins = savedCoins; GameState.bestDistance = savedBest
+            GameState.lifetimeCoins = savedLifetimeCoins
             GameState.upgrades.clear(); GameState.upgrades.putAll(savedUpgrades)
             GameState.totalDistance = savedTotalDistance
             GameState.unlockedPlanes.clear(); GameState.unlockedPlanes.putAll(savedUnlocked)
             GameState.lastFlightWasRecord = savedRecord; GameState.lastUnlockMessage = savedUnlockMessage
+            GameState.lastGrowthMessage = savedGrowthMessage
+            GameState.challengeIndex = savedChallenge
+            GameState.lastChallengeCompleted = savedChallengeCompleted
+            GameState.lastChallengeTarget = savedChallengeTarget
+            GameState.landingHits = savedLandingHits
+            GameState.lastLandingHit = savedLandingHit
+            GameState.lastBounceCount = savedBounceCount
+            GameState.lastTrickBonus = savedTrickBonus
+            GameState.lastBounceBonus = savedBounceBonus
+            GameState.bounceRevision = savedBounceRevision
             GameState.showHelp = false
             GameState.currentPlane = savedType
             GameState.lastResult = savedResult
             GameState.lastFlightDistance = savedLastDistance
             GameState.saveProgress()
             GameplayManager.spawnPlane(forceRespawn = true)
+            GameState.currentBalloonsPopped = savedBalloonState[0]; GameState.currentBalloonScore = savedBalloonState[1]
+            GameState.lastBalloonsPopped = savedBalloonState[2]; GameState.lastBalloonScore = savedBalloonState[3]
+            GameState.bestBalloonScore = savedBalloonState[4]; GameState.balloonRevision = savedBalloonState[5]
+            GameState.lastBalloonPoints = savedBalloonState[6]
+            GameState.airRingCleared = savedAirRing; GameState.ringDirection = savedRingDirection
+            BalloonChallenge.enabledInSelfTest = false
+            LandingChallenge.enabledInSelfTest = false
+            BankShotChallenge.enabledInSelfTest=false;CatchCueFx.enabledInSelfTest=false
+            GameState.currentRoutePops=savedInteraction[0];GameState.routeTargetCount=savedInteraction[1]
+            GameState.bankShotBonus=savedInteraction[2];GameState.bankShotRevision=savedInteraction[3]
+            GameState.catchCueActive=savedCatchCue
+            HandState.testInput = false
             GameState.showHelp = savedHelp
+            PlayerProgressGuard.complete(context)
             val output = JSONObject().put("runId", runId).put("pid", android.os.Process.myPid())
-                .put("complete", error == null && results.length() == EXPECTED_CHECKS)
+                .put("complete", error == null && results.length() == if(movingGripOnly)35 else if (balloonsOnly) 31 else if(feedbackOnly)106 else EXPECTED_CHECKS)
+                .put("scope", if(movingGripOnly)"moving-grip-and-ring" else if (balloonsOnly) "balloons-only" else if(feedbackOnly)"feedback-and-aim" else "full-regression")
                 .put("error", error ?: JSONObject.NULL)
                 .put("input", "synthetic hand joint poses; real SDK ECS and real scanned room")
                 .put("results", results).put("restoredProgress", true)
@@ -780,10 +460,36 @@ class SelfTestReceiver : BroadcastReceiver() {
     }
 
 
-    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 105 }
+    // Keep the late interaction suspend points out of the large save/restore
+    // continuation; ART on the target device can abort while resuming that frame.
+    private suspend fun runRoomInteractionChecks(context: Context, balloonsOnly: Boolean, feedbackOnly: Boolean,
+        movingGripOnly: Boolean, record: (String, Boolean, Any) -> Unit) {
+        if (movingGripOnly) {
+            AirRingSelfChecks.run(record)
+            GripSelfChecks.run(record)
+            GripContactSelfChecks.run(record)
+            return
+        }
+        if (feedbackOnly) CoinGrowthSelfChecks.run(record)
+        BalloonSelfChecks.run(record)
+        if (!balloonsOnly) {
+            AircraftCatalogSelfChecks.run(context,record)
+            AirRingSelfChecks.run(record)
+            if(!feedbackOnly)RouteSelfChecks.run(record)
+            BankShotSelfChecks.run(record)
+            if(!feedbackOnly)CatchCueSelfChecks.run(record)
+            AimSelfChecks.run(record)
+            GripSelfChecks.run(record)
+            GripContactSelfChecks.run(record)
+            UnlockShowcaseSelfChecks.run(record)
+        }
+    }
+
+    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 368 }
 }
 
 internal object SyntheticHands {
+    private var repeatedOpen: Job? = null
     suspend fun throwUpFromCurrentPlane() {
         val plane = checkNotNull(GameplayManager.getCurrentPlane())
         val start = checkNotNull(plane.components[TransformComponent::class.java]).position
@@ -799,9 +505,11 @@ internal object SyntheticHands {
     }
 
     fun feedHand(local: Vector3, closed: Boolean, right: Boolean, keepOther: Boolean = false,
-        palmRotation: Quat = Quat.identity(), pinchStrength: Float? = null) {
+        palmRotation: Quat = Quat.identity(), pinchStrength: Float? = null, palmLocal: Vector3? = null,
+        frameTimeNs: Long = SystemClock.elapsedRealtimeNanos(), repeatOpen: Boolean = true) {
+        repeatedOpen?.cancel()
         val root = GameplayManager.planeRoot
-        val gap = pinchStrength?.let { 0.005f + (1f-it) * 0.025f } ?: if (closed) 0.002f else 0.045f
+        val gap = pinchStrength?.let { 0.012f + (1f-it) * 0.036f } ?: if (closed) 0.006f else 0.055f
         val rotation = root.convertRotationTo(palmRotation, null)
         val joints = HandJoint.Index.entries.map { index ->
             val offset = when (index) {
@@ -809,12 +517,24 @@ internal object SyntheticHands {
                 HandJoint.Index.INDEX_TIP -> Vector3(gap / 2, 0f, 0f)
                 else -> Vector3.ZERO
             }
-            HandJoint(root.convertPositionTo(local + offset, null), rotation, index)
+            HandJoint(root.convertPositionTo(if (index == HandJoint.Index.PALM) palmLocal ?: local else local + offset, null), rotation, index)
         }
         val hand = HandPose(joints)
         val previous = HandState.snapshot()
         HandState.publishFrame(if (right) hand else if (keepOther) previous.right else null,
-            if (!right) hand else if (keepOther) previous.left else null,SystemClock.elapsedRealtimeNanos())
+            if (!right) hand else if (keepOther) previous.left else null,frameTimeNs)
+        if (!closed && repeatOpen) {
+            val frame = HandState.snapshot()
+            repeatedOpen = CoroutineScope(Dispatchers.Main).launch {
+                var published = frame
+                repeat(4) {
+                    delay(20)
+                    if (!HandState.testInput || HandState.snapshot() !== published) return@launch
+                    HandState.publishFrame(frame.right,frame.left,SystemClock.elapsedRealtimeNanos())
+                    published = HandState.snapshot()
+                }
+            }
+        }
     }
 
 }

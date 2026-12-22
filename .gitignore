@@ -1,0 +1,7 @@
+/.gradle/
+/**/build/
+/local.properties
+/.vibelab/
+/assets/
+/.pico-env.json
+.vibelab/

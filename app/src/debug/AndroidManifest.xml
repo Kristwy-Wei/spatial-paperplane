@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service android:name=".quality.SelfTestService" android:exported="true" />
+        <receiver android:name=".quality.SelfTestReceiver" android:exported="true">
+            <intent-filter><action android:name="com.example.spatialpaperplane.SELFTEST" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>

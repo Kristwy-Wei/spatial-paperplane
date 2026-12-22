@@ -2,8 +2,8 @@
   "variants": [
     {
       "variant": "debug",
-      "mainSha256": "5dcb9cbc1df3915ff42a07c885908fa36ad948acf9be2e75e09ef2895b2ed605",
-      "cleanSha256": "1f72e695a93b188522ad78ec0e39fc412918d1fe4bb78c3c052ebd666b343e3a",
+      "mainSha256": "f8af31f283a6010b553634b01de7c575cadcb1d5eab7b226e7d41edbec0c092f",
+      "cleanSha256": "3d9df44063f066a694ed22a50842f8d0f17690dd2a3df4bfaccefb155be7db55",
       "comparedEntries": 404,
       "differences": [],
       "extraEntries": [],
@@ -11,8 +11,8 @@
     },
     {
       "variant": "release",
-      "mainSha256": "30662fdc6b2832ec998b9a4f8f59243e48951d69a1f051c2de3195aa3904b3e1",
-      "cleanSha256": "2fec5374db34eee4b17d6be52b5e49b6094b13a2aac5bafbdfd2c9bf4d818cd6",
+      "mainSha256": "6ab211fb105334d5d4bc9624a770d9c3db3b28b2e1154f12105df9da12362ff7",
+      "cleanSha256": "157040854bc47896ba6e21c21ea874f6134d6cba65f3d5cf636dc0d80d9e998d",
       "comparedEntries": 400,
       "differences": [],
       "extraEntries": [],

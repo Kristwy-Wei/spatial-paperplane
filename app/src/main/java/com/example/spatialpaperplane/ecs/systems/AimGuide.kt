@@ -1,109 +1,86 @@
 package com.example.spatialpaperplane.ecs.systems
 
-import com.example.spatialpaperplane.data.GameConfig
+import android.os.SystemClock
 import com.example.spatialpaperplane.data.GameState
 import com.example.spatialpaperplane.data.HandState
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
-import com.example.spatialpaperplane.manager.MeshScanManager
 import com.pico.spatial.core.ecs.*
 import com.pico.spatial.core.ecs.resource.*
-import com.pico.spatial.core.ecs.simulation.CollisionCastHitMode
-import com.pico.spatial.core.ecs.simulation.CollisionGroup
 import com.pico.spatial.core.math.Color4
-import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
 
-/** A sight along the held nose, not a predicted powered flight or automatic aim. */
+/** Curved glide/rebound preview while held; never launches or steers the actual plane. */
 internal object AimGuide {
-    val root = Entity().apply { setName("HeldNoseAimGuide") }
-    data class Sight(val start: Vector3, val end: Vector3, val hint: String)
-    private var sight: Sight? = null
-    private val marks = ArrayList<Entity>()
-    private var bar: MeshResource? = null
-    private var dot: MeshResource? = null
-    private var material: PhysicallyBasedMaterial? = null
-    internal var enabledInSelfTest = false
-    internal fun current(): Sight? = sight
-    fun count(): Int = marks.size
-    fun initialize() { GameplayManager.planeRoot.addChild(root) }
-    fun purelyVisual(): Boolean = marks.all { it.components[CollisionComponent::class.java] == null }
+    val root=Entity().apply {setName("HeldTrajectoryPreview")}
+    private val marks=ArrayList<Entity>()
+    private val materials=ArrayList<PhysicallyBasedMaterial>()
+    private var mesh: MeshResource?=null
+    private var plan: TrajectoryPlanner.Plan?=null
+    private var handVelocity: Vector3?=null
+    private var handTime=0L
+    private var lastUpdate=0L
+    private var referenceSpeed=2.8f
+    internal var enabledInSelfTest=false
+    internal fun current()=plan
+    internal fun count()=marks.count {it.components[ModelComponent::class.java]?.isVisible==true}
+    fun initialize() {GameplayManager.planeRoot.addChild(root)}
+    fun purelyVisual()=marks.all {it.components[CollisionComponent::class.java]==null}
+    fun publishHandVelocity(velocity: Vector3,time: Long) {handVelocity=velocity;handTime=time}
+    fun rememberRealThrow(speed: Float) {if(speed>=0.4f)referenceSpeed=speed.coerceIn(0.4f,12f)}
 
-    internal fun trace(start: Vector3, direction: Vector3): Sight? {
-        val owner = GameplayManager.planeRoot
-        val scene = owner.scene ?: return null
-        if (!MeshScanManager.snapshotReady || !MeshScanManager.contains(start, owner)) return null
-        val length = direction.length()
-        if (length < 0.001f) return null
-        val forward = direction / length
-        var reach = 2.5f
-        var hint = "＋ 机头方向"
-        val query = runCatching { scene.rayCast(start, forward, reach, CollisionCastHitMode.NEAREST,
-            CollisionGroup(GameConfig.GROUP_SPATIAL_MESH), owner) }.getOrNull() ?: return null
-        val hit = query.results.firstOrNull { MeshScanManager.isRoomMesh(it.entity) }
-        if (hit != null) { reach = hit.distance.coerceIn(0f, reach); hint = "↗ 前方家具" }
-        var covered = 0f
-        for (i in 1..25) {
-            val distance = reach * i / 25f
-            if (!MeshScanManager.contains(start + forward * distance, owner)) break
-            covered = distance
+    internal var inputWasMeasured=false
+        private set
+    internal var inputSpeed=0f
+        private set
+    fun update(force: Boolean=false) {
+        val plane=GameplayManager.getCurrentPlane()
+        val comp=plane?.components?.get(PaperPlaneComponent::class.java)
+        val tx=plane?.components?.get(TransformComponent::class.java)
+        val now=SystemClock.elapsedRealtimeNanos();val frame=HandState.snapshot()
+        val tracked=(frame.right!=null || frame.left!=null) && now-frame.timeNs in 0L..200_000_000L
+        if(!GameState.planeGrabbed || !GameState.roomReady || comp?.isBeingHeld!=true || tx==null ||
+            (HandState.testInput && !enabledInSelfTest) || (!tracked && !enabledInSelfTest)) {clear();return}
+        if(!force && now-lastUpdate<150_000_000L)return
+        lastUpdate=now
+        val live=handVelocity?.takeIf {now-handTime in 0L..150_000_000L && it.length()>=0.6f}
+        val launch=live ?: tx.quaternion.rotateVector(Vector3(0f,0f,-1f))*referenceSpeed
+        inputWasMeasured=live!=null;inputSpeed=launch.length()
+        val prediction=TrajectoryPlanner.predict(tx.position,tx.quaternion,launch,comp.planeType,GameState.glideBonus())
+        plan=prediction
+        if(prediction.points.size<2) {hide();GameState.aimHint="参考路线 · ${prediction.end}";return}
+        if(marks.isEmpty()) {
+            val line=mesh ?: MeshResource.createBox(Vector3(0.005f,0.005f,1f),0f).also {it.toGlobal();mesh=it}
+            listOf(Color4(0.25f,1f,0.72f,0.6f),Color4(1f,0.77f,0.18f,0.6f),Color4(0.78f,0.48f,1f,0.6f)).forEach {color ->
+                materials.add(PhysicallyBasedMaterial.create().apply {
+                    setBaseColor(color);setEmissiveColor(Color4(0.05f,0.12f,0.08f,1f))
+                    setMetallic(0f);setRoughness(1f);setBlendingMode(BlendingMode.TRANSPARENT);toGlobal()
+                })
+            }
+            repeat(40) {i ->marks.add(ModelEntity(line,materials[0]).apply {setName("PlannedGlideSegment_$i");root.addChild(this)})}
         }
-        if (covered < reach - 0.01f) { reach = covered; hint = "＋ 扫描边界" }
-        if (reach < 0.12f) return null
-        var end = start + forward * reach
-        BalloonChallenge.centers().mapNotNull { center ->
-            BalloonContact.fraction(start, end, center)
-        }.minOrNull()?.let { fraction -> reach *= fraction; end = start + forward * reach; hint = "🎈 对准气球" }
-        LandingChallenge.airPosition?.let { center ->
-            val normal = LandingChallenge.airNormal
-            val denominator = Vector3.dot(forward, normal)
-            if (kotlin.math.abs(denominator) > 0.001f) {
-                val distance = Vector3.dot(center - start, normal) / denominator
-                if (distance in 0.12f..reach && AirRingContact.crosses(start, end, center, normal, 0.38f)) {
-                    end = start + forward * distance; hint = "◎ 对准金环"
+        val segments=prediction.points.zipWithNext()
+        marks.forEachIndexed {i,mark ->
+            val model=mark.components[ModelComponent::class.java] ?: return@forEachIndexed
+            val segment=segments.getOrNull(i);model.isVisible=segment!=null
+            if(segment!=null) {
+                val delta=segment.second.position-segment.first.position;val length=delta.length()
+                model.isVisible=length>0.001f
+                if(length>0.001f)mark.components[TransformComponent::class.java]?.apply {
+                    position=(segment.first.position+segment.second.position)*0.5f
+                    quaternion=InteractionMarkerMesh.facing(delta/length)
+                    scaleVector=Vector3(1f,1f,length*0.82f)
                 }
+                model.materials[0]=materials[segment.second.bounces.coerceAtMost(2)]
             }
         }
-        return Sight(start, end, hint)
+        val mode=if(live==null)"参考" else "实测"
+        GameState.aimHint="$mode %.1f米 · ${prediction.bounces}反弹".format(prediction.distance)
+        root.components[AccessibilityComponent::class.java]?.value=
+            "${mode}前3秒滑翔路线，预计${prediction.bounces}次真实家具反弹、${prediction.balloons}个气球；松手后按真实力度飞行"
     }
-
-    fun update() {
-        val plane = GameplayManager.getCurrentPlane()
-        val comp = plane?.components?.get(PaperPlaneComponent::class.java)
-        val tx = plane?.components?.get(TransformComponent::class.java)
-        val frame=HandState.snapshot()
-        val tracked=(frame.right!=null || frame.left!=null) &&
-            android.os.SystemClock.elapsedRealtimeNanos()-frame.timeNs in 0L..200_000_000L
-        if (!GameState.planeGrabbed || !GameState.roomReady || comp?.isBeingHeld != true || tx == null ||
-            (HandState.testInput && !enabledInSelfTest) || (!tracked && !enabledInSelfTest)) { clear(); return }
-        val direction = tx.quaternion.rotateVector(Vector3(0f, 0f, -1f))
-        val start = NoseContact.position(tx.position, tx.quaternion, comp.planeType) + direction * 0.025f
-        sight = trace(start, direction)
-        val current = sight ?: run { clear(); return }
-        if (marks.isEmpty()) {
-            val line = bar ?: MeshResource.createBox(Vector3(0.007f,0.065f,0.003f),0f).also { it.toGlobal(); bar=it }
-            val point = dot ?: MeshResource.createBox(Vector3(0.006f,0.006f,0.012f),0f).also { it.toGlobal(); dot=it }
-            val color = material ?: PhysicallyBasedMaterial.create().apply {
-                setBaseColor(Color4(0.3f,1f,0.75f,0.75f));setEmissiveColor(Color4(0.06f,0.22f,0.14f,1f))
-                setMetallic(0f);setRoughness(1f);setBlendingMode(BlendingMode.TRANSPARENT);toGlobal()
-            }.also { material=it }
-            repeat(8) { i -> marks.add(ModelEntity(if(i<2)line else point,color).apply {
-                setName("AimMark_$i");root.addChild(this)
-            }) }
-        }
-        val facing = GameplayManager.cameraAnchor?.let { camera ->
-            val toward = GameplayManager.planeRoot.convertPositionFrom(Vector3.ZERO,camera)-current.end
-            if(toward.length()>0.001f)InteractionMarkerMesh.facing(toward/toward.length()) else Quat.identity()
-        } ?: Quat.identity()
-        marks.forEachIndexed { i,mark -> mark.components[TransformComponent::class.java]?.apply {
-            position = if(i<2)current.end else current.start+(current.end-current.start)*(i-1f)/7f
-            quaternion = if(i==1)facing*Quat(Vector3(0f,0f,1f),Math.PI.toFloat()/2f) else facing
-        } }
-        GameState.aimHint=current.hint
-        root.components[AccessibilityComponent::class.java]?.value=current.hint+"，仅指示手持机头方向，松手后自然飞行"
-    }
-    private fun clear() {
-        marks.forEach {it.destroy()};marks.clear();sight=null;GameState.aimHint=""
-        root.components[AccessibilityComponent::class.java]?.value="抓住飞机后显示机头方向"
-    }
-    fun reset() {clear();bar?.close();bar=null;dot?.close();dot=null;material?.close();material=null;enabledInSelfTest=false}
+    private fun hide() {marks.forEach {it.components[ModelComponent::class.java]?.isVisible=false}}
+    private fun clear() {hide();plan=null;lastUpdate=0L;handVelocity=null;handTime=0L;GameState.aimHint=""
+        root.components[AccessibilityComponent::class.java]?.value="捏住后预览滑翔与真实家具反弹路线"}
+    fun reset() {clear();marks.forEach {it.destroy()};marks.clear();materials.forEach {it.close()};materials.clear()
+        mesh?.close();mesh=null;TrajectoryPlanner.reset();enabledInSelfTest=false}
 }

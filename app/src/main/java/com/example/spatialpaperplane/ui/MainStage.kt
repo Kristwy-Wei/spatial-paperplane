@@ -162,7 +162,7 @@ fun MainStage() {
             BalloonChallenge.root.components.set(AccessibilityComponent(label = "彩色气球挑战", value = "正在房间空处放置气球")
                 .apply { isAccessibilityElement = true })
             content.setAccessibilityActions(BalloonChallenge.root, "challenge.room-balloons") {}
-            AimGuide.root.components.set(AccessibilityComponent(label="机头瞄准辅助",value="抓住飞机后显示机头方向")
+            AimGuide.root.components.set(AccessibilityComponent(label="飞行轨迹预览",value="捏住后预览滑翔和真实家具反弹路线")
                 .apply {isAccessibilityElement=true})
             content.setAccessibilityActions(AimGuide.root,"flight.aim-guide") {}
             // FlightSystem owns swept contacts and responses. Native queued Enter/Update
@@ -269,10 +269,9 @@ private fun HudPanel() {
                     drawLine(ink.copy(alpha=0.7f),Offset(mid+22.dp.toPx(),y),Offset(size.width,y),1.dp.toPx())
                     if(GameState.planeGrabbed) {
                         val aimColor=if(GameState.aimHint.contains("气球") || GameState.aimHint.contains("金环"))Color(0xFFFFD778) else ink
-                        drawLine(aimColor,Offset(mid-10.dp.toPx(),y),Offset(mid-3.dp.toPx(),y),1.5.dp.toPx())
-                        drawLine(aimColor,Offset(mid+3.dp.toPx(),y),Offset(mid+10.dp.toPx(),y),1.5.dp.toPx())
-                        drawLine(aimColor,Offset(mid,y-7.dp.toPx()),Offset(mid,y-2.dp.toPx()),1.5.dp.toPx())
-                        drawLine(aimColor,Offset(mid,y+2.dp.toPx()),Offset(mid,y+7.dp.toPx()),1.5.dp.toPx())
+                        drawLine(aimColor,Offset(mid-12.dp.toPx(),y+5.dp.toPx()),Offset(mid-4.dp.toPx(),y-4.dp.toPx()),1.5.dp.toPx())
+                        drawLine(aimColor,Offset(mid-4.dp.toPx(),y-4.dp.toPx()),Offset(mid+4.dp.toPx(),y-4.dp.toPx()),1.5.dp.toPx())
+                        drawLine(aimColor,Offset(mid+4.dp.toPx(),y-4.dp.toPx()),Offset(mid+12.dp.toPx(),y+5.dp.toPx()),1.5.dp.toPx())
                     } else {
                         drawLine(ink,Offset(mid-15.dp.toPx(),y),Offset(mid-5.dp.toPx(),y),1.5.dp.toPx())
                         drawLine(ink,Offset(mid-5.dp.toPx(),y),Offset(mid,y+5.dp.toPx()),1.5.dp.toPx())

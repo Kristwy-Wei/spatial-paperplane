@@ -1,12 +1,12 @@
 {
-  "scope": "Current feedback-and-aim checks; broader current suite not claimed",
-  "runId": 1797909465698,
-  "pid": 19663,
+  "scope": "feedback-trajectory-and-grip",
+  "passed": 60,
+  "total": 60,
+  "runId": 1797912461059,
+  "pid": 16818,
   "complete": true,
-  "passed": 54,
-  "total": 54,
-  "input": "Synthetic hand joints; real SDK motion, audio, measured room geometry and native component state",
-  "playerProgressPreserved": true,
+  "input": "Synthetic hand joints; real SDK room, motion, contacts, audio and components",
+  "humanComfortVerified": false,
   "checks": [
     {
       "name": "balloon-rewards-rise-with-every-pop",
@@ -197,39 +197,56 @@
       "passed": true
     },
     {
-      "name": "idle-plane-has-no-aim-overlay",
+      "name": "idle-plane-has-no-planned-flight-overlay",
       "passed": true
     },
     {
-      "name": "held-plane-shows-native-crosshair-and-six-guide-points",
+      "name": "held-plane-shows-curved-glide-planning-route",
       "passed": true
     },
     {
-      "name": "aim-guide-follows-current-nose-direction",
+      "name": "planning-route-uses-gravity-and-glide-instead-of-straight-ray",
       "passed": true
     },
     {
-      "name": "aim-helper-is-visual-without-launch-or-reward",
+      "name": "planning-is-read-only-with-no-force-or-reward",
       "passed": true
     },
     {
-      "name": "aim-trace-recognizes-a-real-placed-balloon",
+      "name": "planning-follows-recent-measured-launch-velocity",
       "passed": true
     },
     {
-      "name": "aim-clears-when-room-is-not-ready",
+      "name": "planning-clears-when-room-is-unavailable",
       "passed": true
     },
     {
-      "name": "aim-clears-on-release-and-reset",
+      "name": "planning-clears-on-release",
+      "passed": true
+    },
+    {
+      "name": "comfortable-grip-centers-plane-at-pinch",
+      "passed": true
+    },
+    {
+      "name": "closed-finger-flex-keeps-aircraft-at-current-pinch",
+      "passed": true
+    },
+    {
+      "name": "steep-wrist-pose-keeps-held-plane-easy-to-aim",
+      "passed": true
+    },
+    {
+      "name": "small-wrist-noise-does-not-swing-the-aircraft",
+      "passed": true
+    },
+    {
+      "name": "comfortable-grip-keeps-immediate-hand-translation",
+      "passed": true
+    },
+    {
+      "name": "comfortable-grip-release-still-uses-real-measured-velocity",
       "passed": true
     }
-  ],
-  "broaderRegression": {
-    "passed": 280,
-    "total": 286,
-    "file": "../balloons/flicker-audio-final/results.json",
-    "scope": "Earlier candidate before aim/explicit-trail/furniture-overlay removal",
-    "unavailable": "Six balloon-route checks did not find a qualifying corridor at the static headset position"
-  }
+  ]
 }

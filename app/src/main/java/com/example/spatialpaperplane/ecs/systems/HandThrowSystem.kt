@@ -8,7 +8,6 @@ import com.example.spatialpaperplane.data.GameState
 import com.example.spatialpaperplane.data.HandState
 import com.example.spatialpaperplane.manager.MeshScanManager
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
-import com.example.spatialpaperplane.ecs.entities.PaperPlaneFactory
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.SceneUpdateContext
 import com.pico.spatial.core.ecs.System
@@ -31,6 +30,7 @@ class HandThrowSystem : System() {
     private var lastDiagnosticReason = ""
     private var fingersOpening = false
     private var gripInPalm = Vector3.ZERO
+    private var visualGripInPalm = Vector3.ZERO
     private var previousGripPoint: Sample? = null
     private var candidateRight: Boolean? = null
     private var candidateStartNs = 0L
@@ -177,13 +177,13 @@ class HandThrowSystem : System() {
             gripInPalm = palm.rotation.conjugate().rotateVector(
                 (hand.joint(HandJoint.Index.THUMB_TIP).position +
                     hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f - palm.position)
+            visualGripInPalm = gripInPalm
             previousGripPoint = null
             gripRotationInPalm = GripAim.rotationInPalm(gripInPalm)
-            tx.quaternion = root.convertRotationFrom(palm.rotation * gripRotationInPalm, null)
-            val offset = tx.quaternion.conjugate().rotateVector(tx.position - pinchPosition)
-            val halfSize = PaperPlaneFactory.collisionSize(comp.planeType) * 0.5f
-            gripOffset = Vector3(offset.x.coerceIn(-halfSize.x,halfSize.x),
-                offset.y.coerceIn(-halfSize.y,halfSize.y),offset.z.coerceIn(-halfSize.z,halfSize.z))
+            val desired=root.convertRotationFrom(palm.rotation * gripRotationInPalm, null)
+            tx.quaternion=GripAim.comfortable(tx.quaternion,desired,1f)
+            // A single, near-center grip avoids the long lever arm from pinching a wing.
+            gripOffset = Vector3(0f,-0.01f,0.015f)
             tx.position = pinchPosition + tx.quaternion.rotateVector(gripOffset)
             GameplayManager.onPlaneGrabbed(plane)
             if (wasFlying) GameState.status = "接住了 · 再甩手，继续接力飞行"
@@ -200,9 +200,17 @@ class HandThrowSystem : System() {
             }
             return
         }
-        // Carry the grabbed point with the palm while the fingertips open. Their changing
-        // shape must neither stop the hand's final acceleration nor pull the paper sideways.
+        // Closed tips place the aircraft; opening preserves the latest closed contact.
+        // Keep fingertip shape changes out of the separate palm-based motion fit.
         fingersOpening = pinch <= 0.6f
+        if (!fingersOpening) {
+            visualGripInPalm = palm.rotation.conjugate().rotateVector(
+                (hand.joint(HandJoint.Index.THUMB_TIP).position +
+                    hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f - palm.position)
+        }
+        val visualGripPoint = if (!fingersOpening) pinchPosition else
+            root.convertPositionFrom(palm.position + palm.rotation.rotateVector(visualGripInPalm), null)
+        // The motion fit retains its rigid palm reference; finger flex cannot add throw energy.
         val gripPoint = root.convertPositionFrom(palm.position + palm.rotation.rotateVector(gripInPalm), null)
         val frameTime = handFrame.timeNs
         val previous = previousGripPoint
@@ -228,10 +236,13 @@ class HandThrowSystem : System() {
                 (GameConfig.VELOCITY_SAMPLE_WINDOW * 1_000_000_000L).toLong()) history.removeFirst()
         }
         if (coherent) {
-            // A grabbed paper is rigid in the palm: preserve pitch and roll as well as
-            // yaw, with no extra rotation lag and no inherited idle-heading offset.
-            tx.quaternion = root.convertRotationFrom(palm.rotation * gripRotationInPalm, null)
-            tx.position = gripPoint + tx.quaternion.rotateVector(gripOffset)
+            // Keep translation immediate, but suppress small wrist rotation noise and
+            // steep held-paper pitch. The measured release velocity is unchanged.
+            tx.quaternion = GripAim.comfortable(tx.quaternion,
+                root.convertRotationFrom(palm.rotation * gripRotationInPalm, null),context.deltaTime)
+            tx.position = visualGripPoint + tx.quaternion.rotateVector(gripOffset)
+            val measured=ThrowMotion.estimateVelocity(history.map {ThrowMotion.Sample(it.position,it.time)})
+            AimGuide.publishHandVelocity(ThrowMotion.launchVelocity(measured,comp.planeType,GameState.throwForceMultiplier()),frameTime)
         }
         if (pinch > GameConfig.PINCH_RELEASE_THRESHOLD) { openStartNs = 0L; releaseSamples = emptyList() }
         if (pinch <= GameConfig.PINCH_RELEASE_THRESHOLD) {
@@ -265,6 +276,7 @@ class HandThrowSystem : System() {
             else Vector3.ZERO
             comp.velocity = ThrowMotion.launchVelocity(handVelocity, comp.planeType, GameState.throwForceMultiplier())
             GameState.lastLaunchSpeed = comp.velocity.length()
+            if(!HandState.testInput)AimGuide.rememberRealThrow(GameState.lastLaunchSpeed)
             if (BuildConfig.DEBUG) {
                 val firstTime = releaseSamples.firstOrNull()?.time ?: handFrame.timeNs
                 val lastTime = releaseSamples.lastOrNull()?.time ?: handFrame.timeNs

@@ -440,7 +440,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             GameState.showHelp = savedHelp
             PlayerProgressGuard.complete(context)
             val output = JSONObject().put("runId", runId).put("pid", android.os.Process.myPid())
-                .put("complete", error == null && results.length() == if (balloonsOnly) 31 else if(feedbackOnly)54 else EXPECTED_CHECKS)
+                .put("complete", error == null && results.length() == if (balloonsOnly) 31 else if(feedbackOnly)60 else EXPECTED_CHECKS)
                 .put("scope", if (balloonsOnly) "balloons-only" else if(feedbackOnly)"feedback-and-aim" else "full-regression")
                 .put("error", error ?: JSONObject.NULL)
                 .put("input", "synthetic hand joint poses; real SDK ECS and real scanned room")
@@ -462,10 +462,11 @@ class SelfTestReceiver : BroadcastReceiver() {
             BankShotSelfChecks.run(record)
             if(!feedbackOnly)CatchCueSelfChecks.run(record)
             AimSelfChecks.run(record)
+            GripSelfChecks.run(record)
         }
     }
 
-    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 293 }
+    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 299 }
 }
 
 internal object SyntheticHands {

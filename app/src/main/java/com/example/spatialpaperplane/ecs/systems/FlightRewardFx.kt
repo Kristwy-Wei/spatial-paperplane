@@ -102,6 +102,7 @@ class FlightFeedbackSystem : System() {
 
     override fun update(context: SceneUpdateContext) {
         FlightRewardFx.update(context.deltaTime)
+        UnlockShowcaseFx.update(context.deltaTime)
         AirRingFx.update(context.deltaTime)
         BankShotChallenge.update(context.deltaTime)
         CatchCueFx.update(context.deltaTime)

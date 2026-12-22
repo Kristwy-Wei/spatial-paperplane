@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-22",
+  "sdkBom": "6.2.8",
+  "scope": "five aircraft, stable grip, deliberate release and unlock celebration",
+  "scopedChecks": {
+    "passed": 94,
+    "total": 94
+  },
+  "fullShortChecks": {
+    "passed": 356,
+    "total": 356
+  },
+  "independentSourceInputs": 112,
+  "runtimeEntriesCompared": {
+    "debug": 409,
+    "release": 405
+  },
+  "releaseHash": "b23bc85dbc3d2a25708f2f4823c95f76ebf1cf877bbb4bb336640317e4daec51",
+  "releaseMenusAndRestartPassed": true,
+  "playerProgressPreserved": true,
+  "runtimeOwners": 5,
+  "runtimeAuditErrors": 0,
+  "appFps": "unavailable",
+  "humanGripPerception": "not certified by synthetic checks",
+  "longSoak": "deferred",
+  "formalSubmissionPerformed": false
+}

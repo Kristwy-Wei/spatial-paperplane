@@ -59,6 +59,7 @@ object GameplayManager {
     private var flightPlayer: AudioPlayerController? = null
 
     fun loadSounds() {
+        UnlockShowcaseFx.prepareResources()
         CatchCueFx.prepareResources()
         AirRingFx.prepareResources()
         if (flightSound == null) flightSound = AudioResource.load("paper-flight", "asset://audio/flight.wav").also { it.toGlobal() }
@@ -118,6 +119,7 @@ object GameplayManager {
         CatchCueFx.initialize()
         AimGuide.initialize()
         FlightPathFx.initialize()
+        UnlockShowcaseFx.initialize()
         active = true
     }
 
@@ -272,6 +274,7 @@ object GameplayManager {
     fun getCurrentPlane(): Entity? = currentPlane
 
     fun onPlaneGrabbed(plane: Entity) {
+        UnlockShowcaseFx.clear()
         GameState.planeGrabbed = true
         prepareFlightSound(plane)
         setTrailEmitting(plane, false)
@@ -432,6 +435,7 @@ object GameplayManager {
         GameState.lastRewardCoins = earned
         GameState.rewardRevision++
         FlightRewardFx.spawn(fxRoot, fxRoot.convertPositionFrom(position, planeRoot), earned)
+        UnlockShowcaseFx.showIfNew()
     }
 
     private fun scheduleRespawn(plane: Entity) {
@@ -473,6 +477,7 @@ object GameplayManager {
         FlightPathFx.reset()
         CollisionFlash.reset()
         FlightRewardFx.reset()
+        UnlockShowcaseFx.reset()
         GameState.lastRewardCoins = 0
         handler.removeCallbacksAndMessages(null)
         currentPlane?.destroy()

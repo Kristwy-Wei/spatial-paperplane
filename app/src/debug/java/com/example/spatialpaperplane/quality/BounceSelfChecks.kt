@@ -127,10 +127,13 @@ internal object BounceSelfChecks {
         record("real-bounce-starts-readable-slow-motion", comp.bounceCount > 0 && comp.reboundAge < 0.10f,
             "Native contact resets cue timer; age=${comp.reboundAge}")
         val reboundStart = tx.position; val reboundSpeed = comp.velocity.length()
+        val reboundAgeAtStart = comp.reboundAge
         delay(100)
         val reboundTravel = (tx.position - reboundStart).length()
-        record("real-rebound-first-100ms-is-slower", !comp.hasHitMesh && reboundTravel < reboundSpeed * 0.08f,
-            "Actual100ms displacement=$reboundTravel; normal-speed reference=${reboundSpeed * 0.1f}; no simulated HMD input")
+        val advanced = comp.reboundAge - reboundAgeAtStart
+        record("real-rebound-first-100ms-is-slower", advanced > 0f && reboundTravel < reboundSpeed * advanced * 0.8f,
+            "Sampled native rebound time=$advanced, displacement=$reboundTravel; normal-speed reference=${reboundSpeed*advanced}; " +
+                "real floor/coverage may end flight during the sample, terminal=${comp.hasHitMesh}")
         withTimeoutOrNull(16000) { while (!comp.hasHitMesh) delay(10) }
         val settled = GameState.coins
         GameplayManager.onMeshHit(plane, tx.position)

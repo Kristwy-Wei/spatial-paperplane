@@ -45,13 +45,13 @@ internal object CoinGrowthSelfChecks {
                 GameState.lifetimeCoins == 146, "Only a newly reached aircraft milestone changes selection")
             reset(0)
             GameState.recordFlight(0f, 400)
-            record("large-reward-applies-all-earned-growth", GameState.currentPlane == PlaneType.JET &&
-                GameState.unlockedPlanes.size == 3 && Upgrade.entries.all { GameState.levelOf(it) == 4 } &&
+            record("large-reward-applies-all-earned-growth", GameState.currentPlane == PlaneType.CRUISER &&
+                GameState.unlockedPlanes.size == 5 && Upgrade.entries.all { GameState.levelOf(it) == 4 } &&
                 GameState.coins == 400, "One settlement can cross several automatic milestones")
             GameState.recordFlight(0f, 200)
             record("growth-caps-without-extra-aircraft", CoinGrowth.level(GameState.lifetimeCoins) == 5 &&
                 CoinGrowth.nextThreshold(GameState.lifetimeCoins) == null && CoinGrowth.progress(GameState.lifetimeCoins) == 1f &&
-                GameState.coins == 600 && GameState.unlockedPlanes.size == 3, "Five existing ability levels; exactly three aircraft")
+                GameState.coins == 600 && GameState.unlockedPlanes.size == 5, "Five ability levels; exactly five aircraft")
             record("old-spent-coins-count-toward-growth", CoinGrowth.legacyEarnings(39,
                 mapOf(Upgrade.THROW_FORCE to 3, Upgrade.GLIDE_DISTANCE to 0)) == 219,
                 "Old level3 cost30+60+90 remains part of lifetime earnings")

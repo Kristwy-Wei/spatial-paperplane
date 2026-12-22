@@ -17,6 +17,7 @@ internal object GripSelfChecks {
         val tx=checkNotNull(plane.components[TransformComponent::class.java])
         val comp=checkNotNull(plane.components[PaperPlaneComponent::class.java])
         val start=tx.position
+        val startForward=tx.quaternion.rotateVector(Vector3(0f,0f,-1f))
         fun feed(point: Vector3,closed: Boolean=true,rotation: Quat=Quat.identity()) {
             SyntheticHands.feedHand(point,closed,true,palmRotation=rotation,palmLocal=point-Vector3(0f,0.08f,0f))
         }
@@ -24,6 +25,9 @@ internal object GripSelfChecks {
             repeat(9) {feed(start);delay(16)}
             record("comfortable-grip-centers-plane-at-pinch",GameState.planeGrabbed && comp.isBeingHeld &&
                 (tx.position-start).length()<0.03f,"Native stable pinch puts the aircraft within3cm instead of a wing-length lever arm")
+            record("grabbing-preserves-visible-nose-heading",Vector3.dot(startForward,
+                tx.quaternion.rotateVector(Vector3(0f,0f,-1f)))>0.999f,
+                "Acquisition preserves the aircraft orientation instead of snapping to a palm-to-pinch vector")
             val flexed=start+Vector3(0.012f,0.025f,0f)
             repeat(8) {SyntheticHands.feedHand(flexed,true,true,palmLocal=start-Vector3(0f,0.08f,0f));delay(16)}
             val contact=tx.position-tx.quaternion.rotateVector(Vector3(0f,-0.01f,0.015f))
@@ -54,6 +58,43 @@ internal object GripSelfChecks {
                 GameState.lastLaunchSpeed>0.3f && release?.synthetic==true &&
                 (release.launchVelocity-ThrowMotion.launchVelocity(release.handVelocity,comp.planeType,GameState.throwForceMultiplier())).length()<0.001f,
                 "Measured launch remains independent of the reference planning speed")
+            runReleaseIntent(record)
         } finally {HandState.right=null;HandState.left=null;GameplayManager.spawnPlane(forceRespawn=true)}
+    }
+
+    private suspend fun runReleaseIntent(record: (String,Boolean,Any)->Unit) {
+        GameplayManager.spawnPlane(forceRespawn=true)
+        val plane=checkNotNull(GameplayManager.getCurrentPlane())
+        val tx=checkNotNull(plane.components[TransformComponent::class.java])
+        val comp=checkNotNull(plane.components[PaperPlaneComponent::class.java])
+        val point=tx.position
+        val palm=point-Vector3(0f,0.08f,0f)
+        fun feed(strength: Float=1f,rotation: Quat=Quat.identity(),time: Long?=null) {
+            SyntheticHands.feedHand(point,true,true,palmRotation=rotation,pinchStrength=strength,
+                palmLocal=palm,frameTimeNs=time ?: android.os.SystemClock.elapsedRealtimeNanos(),repeatOpen=false)
+        }
+        repeat(9) {feed();delay(16)}
+        val releaseCount=HandThrowSystem.releaseDiagnostics().size
+        feed(0f);delay(20);feed();delay(20)
+        record("one-opening-frame-cannot-release-plane",GameplayManager.getCurrentPlane()===plane && comp.isBeingHeld,
+            "A transient fully open measurement followed by a closed pinch leaves the aircraft attached")
+        feed(0f);delay(16);feed(0f);delay(16);feed();delay(20)
+        record("two-opening-frames-cannot-release-plane",GameplayManager.getCurrentPlane()===plane && comp.isBeingHeld,
+            "Two distinct open samples shorter than45ms cannot trigger a launch")
+        repeat(10) {feed(0.25f);delay(16)}
+        record("relaxed-pinch-does-not-launch-aircraft",GameplayManager.getCurrentPlane()===plane && comp.isBeingHeld,
+            "39mm fingertip separation is relaxed holding, not clear release")
+        repeat(12) {i->feed(rotation=Quat(Vector3.UP,i*0.06f));delay(16)}
+        record("stationary-palm-aiming-adds-no-throw-speed",comp.isBeingHeld &&
+            HandThrowSystem.releaseDiagnostics().size==releaseCount,"Wrist-only aiming remains a held aircraft")
+        val repeated=android.os.SystemClock.elapsedRealtimeNanos()
+        repeat(5) {feed(0f,time=repeated);delay(16)}
+        record("repeated-frame-is-not-release-confirmation",GameplayManager.getCurrentPlane()===plane && comp.isBeingHeld,
+            "Repeating one open tracking frame for80ms cannot meet distinct-frame confirmation")
+        feed();delay(20)
+        repeat(5) {feed(0f);delay(16)}
+        record("opening-without-throw-returns-plane-without-flight",GameplayManager.getCurrentPlane()!==plane &&
+            GameState.lastLaunchSpeed==0f && HandThrowSystem.releaseDiagnostics().size==releaseCount,
+            "Clear opening with a stationary palm returns the plane and never starts flight or rewards")
     }
 }

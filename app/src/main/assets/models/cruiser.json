@@ -1,0 +1,80 @@
+{
+  "type": "CRUISER",
+  "sourceSha256": "8fe6275b3cceb777dddc3b962bfb35568c4ee659487df5e353b5a6427a508d8c",
+  "assetSha256": "6a8b5e63eb4a7d3b4197cbbc6e72af06de7547d69a54c6bff18467b0cf6e1d5c",
+  "sourceBoundsMeters": [
+    [
+      -0.7118439674377441,
+      -0.20233969390392303,
+      -0.9346400201320648
+    ],
+    [
+      0.7116175293922424,
+      0.20181623846292496,
+      0.9382553696632385
+    ]
+  ],
+  "inspectedSourceNose": "-z",
+  "uniformScaleIntoPlaneLocalSpace": 0.32035959043370626,
+  "normalizedBounds": [
+    [
+      -0.22800977528095245,
+      -0.06473761796951294,
+      -0.30000001192092896
+    ],
+    [
+      0.22800977528095245,
+      0.06473761796951294,
+      0.30000001192092896
+    ]
+  ],
+  "triangleCount": 5872,
+  "groups": {
+    "GeneratedBody": 3830,
+    "PaperWingLeft": 988,
+    "PaperWingRight": 1054,
+    "TailStabilizer": 0,
+    "TwinFinAirframe": 0
+  },
+  "finTriangles": 0,
+  "authoredWingPivots": {
+    "PaperWingRight": [
+      0.13645143610582922,
+      -0.03371556416234303,
+      0.02673377056349792
+    ],
+    "PaperWingLeft": [
+      -0.13665473016722487,
+      -0.03430856166388419,
+      0.028656504849051398
+    ]
+  },
+  "normalizedWingPivots": {
+    "PaperWingRight": [
+      0.0,
+      -0.03371556416234303,
+      0.02673377056349792
+    ],
+    "PaperWingLeft": [
+      0.0,
+      -0.03430856166388419,
+      0.028656504849051398
+    ]
+  },
+  "origin": "https://3d.bytedance.net/generate/agent",
+  "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor",
+  "orientationProof": {
+    "method": "authored tail assembly behind fuselage tip",
+    "sourceNose": "-z",
+    "normalizedNosePoint": [
+      0.0010805752339752212,
+      -0.031832666652780416,
+      -0.3
+    ],
+    "normalizedTailPoint": [
+      -0.0001298454531996967,
+      0.014055735699325413,
+      0.21981088518939323
+    ]
+  }
+}

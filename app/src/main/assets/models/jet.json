@@ -1,54 +1,80 @@
 {
   "type": "JET",
-  "sourceSha256": "015ec393b95b650a59c329f37d499b6c57b55b11fe40a17085b9f1ac7d6a05fb",
-  "assetSha256": "fb5afece3b52468d72851400f64390efdd53d144d4a1094bd83b40761d3da60e",
+  "sourceSha256": "5d7ccb857887f2e30ccecc037d43e11ac57f725e89bd70bdc9826a3644fb9b6d",
+  "assetSha256": "b5c7bc5b3e57142814e43d1bbda5e3c36448ad52e3f68367e9f400af2612862e",
   "sourceBoundsMeters": [
     [
-      -0.15299999713897705,
-      -0.04554159473627806,
-      -0.15600000321865082
+      -0.7404646873474121,
+      -0.2058335766196251,
+      -0.9350344240665436
     ],
     [
-      0.15299999713897705,
-      0.04554159939289093,
-      0.15600000321865082
+      0.7399526834487915,
+      0.20536933094263077,
+      0.9403949677944183
     ]
   ],
-  "inspectedSourceNose": "+z",
-  "uniformScaleIntoPlaneLocalSpace": 1.5294117933051126,
+  "inspectedSourceNose": "-z",
+  "uniformScaleIntoPlaneLocalSpace": 0.31612706607752006,
   "normalizedBounds": [
     [
       -0.23399999737739563,
-      -0.06965185701847076,
-      -0.23858824372291565
+      -0.06499618291854858,
+      -0.29643699526786804
     ],
     [
       0.23399999737739563,
-      0.06965185649989117,
-      0.23858824372291565
+      0.06499618291854858,
+      0.29643699526786804
     ]
   ],
-  "triangleCount": 234,
+  "triangleCount": 5820,
   "groups": {
-    "GeneratedBody": 90,
-    "PaperWingLeft": 72,
-    "PaperWingRight": 72,
+    "GeneratedBody": 3782,
+    "PaperWingLeft": 996,
+    "PaperWingRight": 1042,
     "TailStabilizer": 0,
     "TwinFinAirframe": 0
   },
-  "finTriangles": 36,
+  "finTriangles": 0,
   "authoredWingPivots": {
-    "PaperWingLeft": [
-      0.0,
-      -0.048240088444967376,
-      0.03670588905588578
+    "PaperWingRight": [
+      0.14392016155390916,
+      -0.022724856850278544,
+      0.06312217061432084
     ],
+    "PaperWingLeft": [
+      -0.1435993184761521,
+      -0.022994339598028476,
+      0.06450978041800226
+    ]
+  },
+  "normalizedWingPivots": {
     "PaperWingRight": [
       0.0,
-      -0.048240088444967376,
-      0.03670588905588578
+      -0.022724856850278544,
+      0.06312217061432084
+    ],
+    "PaperWingLeft": [
+      0.0,
+      -0.022994339598028476,
+      0.06450978041800226
     ]
   },
   "origin": "https://3d.bytedance.net/generate/agent",
-  "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor"
+  "operation": "Generated geometry and authored PBR colors/textures; normalize, group hinges and preserve emissive accents with an MR visibility floor",
+  "orientationProof": {
+    "method": "narrow fuselage nose opposite broad rear airframe",
+    "sourceNose": "-z",
+    "normalizedNosePoint": [
+      -0.0005481296436240487,
+      -0.007669511528072999,
+      -0.29643699564227677
+    ],
+    "normalizedTailPoint": [
+      -0.0011477817922239749,
+      -0.022663726879343028,
+      0.2643556991075482
+    ]
+  }
 }

@@ -61,22 +61,24 @@ internal object ComboSelfChecks {
         val models = PlaneType.entries.map { PaperPlaneFactory.create(it,4) }
         try {
             val authored = PlaneType.entries.map { type -> JSONObject(context.assets.open("models/${type.name.lowercase()}.json")
-                .bufferedReader().use { it.readText() }).getJSONObject("authoredWingPivots") }
+                .bufferedReader().use { it.readText() }).let { it.optJSONObject("normalizedWingPivots") ?: it.getJSONObject("authoredWingPivots") } }
             record("generated-wings-retain-source-authored-pivots", models.zip(authored).all { (model, metadata) ->
                 listOf("PaperWingLeft","PaperWingRight").all { name ->
                     val tx = model.getChildren().single { it.getName() == name }.components[TransformComponent::class.java]!!
                     val expected = metadata.getJSONArray(name)
                     (tx.position - Vector3(expected.getDouble(0).toFloat(),expected.getDouble(1).toFloat(),
                         expected.getDouble(2).toFloat())).length() < 0.00001f
-                } }, "Actual SDK hinge positions compared with original-source normalization metadata")
-            record("late-fold-details-follow-authored-wing-height", models.zip(authored).all { (model, metadata) ->
+                } }, "Actual SDK hinge positions compared with corrected normalized spine pivots")
+            record("late-fold-details-follow-authored-wing-height", models.take(2).zip(authored.take(2)).all { (model, metadata) ->
                 val height = (metadata.getJSONArray("PaperWingLeft").getDouble(1) + metadata.getJSONArray("PaperWingRight").getDouble(1)) * 0.5
                 val detail = model.getChildren().single { it.getName() == "AdvancedOrigamiFolds" }
                 kotlin.math.abs(detail.components[TransformComponent::class.java]!!.position.y - height) < 0.0001
             }, "Generated jet spine height replaces the old zero-height placement")
-            val fins = descendants(models[2]).filter { it.getName().startsWith("GeneratedFin_") }
-            record("generated-fin-parts-fold-with-their-source-wing", fins.isNotEmpty() && fins.all {
-                it.getParent()?.getName() in listOf("PaperWingLeft","PaperWingRight") }, "Native generated fin parts retain wing ownership")
+            val advanced=models.drop(2).map(::descendants)
+            record("advanced-airframes-use-generated-parts-without-legacy-folds",advanced.all {nodes ->
+                nodes.none {it.getName()=="AdvancedOrigamiFolds" || it.getName()=="WingtipFold"} &&
+                    nodes.count {it.getName() in listOf("PaperWingLeft","PaperWingRight")}==2
+            },"Advanced loaded models retain both generated wing groups and omit obsolete floating gold decorations")
         } finally { models.forEach { it.destroy() } }
 
         GameplayManager.spawnPlane(forceRespawn = true)

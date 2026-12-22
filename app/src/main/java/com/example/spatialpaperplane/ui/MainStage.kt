@@ -154,7 +154,7 @@ fun MainStage() {
             content.addEntity(worldRoot)
             worldRoot.addChild(camera)
             worldRoot.addChild(MeshScanManager.root)
-            GeneratedPlaneModels.prepare()
+            GeneratedPlaneModels.prepare(context)
             GameplayManager.initialize(worldRoot, camera)
             LandingChallenge.root.components.set(AccessibilityComponent(label = "悬浮金环", value = "正在真实房间净空中准备金环")
                 .apply { isAccessibilityElement = true })
@@ -165,6 +165,9 @@ fun MainStage() {
             AimGuide.root.components.set(AccessibilityComponent(label="飞行轨迹预览",value="捏住后预览滑翔和真实家具反弹路线")
                 .apply {isAccessibilityElement=true})
             content.setAccessibilityActions(AimGuide.root,"flight.aim-guide") {}
+            UnlockShowcaseFx.root.components.set(AccessibilityComponent(label="新飞机解锁展示",value="新飞机解锁后展开旋转展示")
+                .apply {isAccessibilityElement=true})
+            content.setAccessibilityActions(UnlockShowcaseFx.root,"growth.aircraft-unlock") {}
             // FlightSystem owns swept contacts and responses. Native queued Enter/Update
             // events must not settle an aircraft that has just reflected from that surface.
             // Keep the compact HUD in the same place relative to the head.
@@ -329,15 +332,16 @@ private fun HudPanel() {
                     Column(Modifier.fillMaxWidth().background(Color(0xD9111B22),RoundedCornerShape(10.dp)).padding(10.dp),
                         verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text("飞机切换",fontSize=12.sp,color=dim)
+                        PlaneType.entries.chunked(3).forEach { aircraft ->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            PlaneType.entries.forEach { type ->
+                            aircraft.forEach { type ->
                                 Button(onClick={GameplayManager.switchPlane(type)},modifier=Modifier.weight(1f)
                                     .semantics {contentDescription=type.displayName},
                                     enabled=GameState.isUnlocked(type) && !GameState.planeGrabbed) {
-                                    val name=when(type) {PlaneType.CLASSIC->"经典";PlaneType.GLIDER->"滑翔";PlaneType.JET->"喷气"}
-                                    Text((if(GameState.currentPlane==type)"✓ " else "")+name,fontSize=13.sp)
+                                    Text((if(GameState.currentPlane==type)"✓ " else "")+type.shortName,fontSize=13.sp)
                                 }
                             }
+                        }
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             Button(onClick={more=false;GameState.showHelp=true},modifier=Modifier.weight(1f)) {Text("玩法说明",fontSize=13.sp)}

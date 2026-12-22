@@ -1,57 +1,14 @@
-<!-- pico-cli:plugin-context:pico-spatial-agentic-tools:start -->
-## Plugin Context
-
-### Spatial Accessibility Runtime Fast Path
-
-For gameplay or a business goal, load the `spatial-accessibility` Skill directly.
-Reject requests requiring real-time reactions before code, device queries or dispatch.
-Unknown scenes fail closed. A supplied source-proven static initial state uses one goal
-call without an extra setup query; cosmetic NPC movement alone does not reject the task.
-
-For a clear single action, when project instructions already declare the CLI entry, device,
-package, target and action arguments, use this fast path:
-- execute exactly one declared `interact act` command, one `interact route` command for a
-  Contract-declared cross-surface target, or one `interact batch` command for multiple
-  ordered actions;
-- do not read additional plugin context, invoke a Skill, inspect source, query first, call
-  `--help`, or repeat a performed mutation;
-- use `--action <string-key>` and `--arguments '<json-object>'`; never use `--args`,
-  `--key`, or put JSON after `--action`;
-- append `--refresh never --compact --format json` for local transform actions;
-- return dispatch results separately from application goal completion; `performed` is not
-  completion evidence.
-
-Exact single-action shape:
-
-```bash
-pico-cli interact act --device <serial> --package <package> \
-  --semantic-id <semantic-id> --action <string-key> \
-  --arguments '<json-object>' --refresh never --compact --format json
-```
-
-Exact cross-surface shape:
-
-```bash
-pico-cli interact route --device <serial> --project <app-project> \
-  --component <contract-id> --action <string-key> \
-  --arguments '<json-object>' --compact --format json
-```
-
-For development, authoring, audit, unknown targets or arguments, ambiguity, or runtime failure, read `./PICO-SPATIAL-AGENTIC-TOOLS.AGENTS.md` for the full PICO Spatial plugin guidance.
-<!-- pico-cli:plugin-context:pico-spatial-agentic-tools:end -->
-
-## Spatial Paper Plane project
-
+# Spatial Paper Plane project
 - Engineering root: this repository; package `com.example.spatialpaperplane`.
 - Kotlin + PICO Spatial SDK BOM 6.2.8; preserve this version.
 - MainStage owns one MR stage, room mesh lifecycle, HMD/hand tracking and one Attachment HUD; help/more replace its content on demand.
-- Main.kt registers only the default stage. More expands directly in the existing Attachment HUD; three aircraft choices stay inline. No secondary WindowContainer or shop Activity remains.
+- Main.kt registers only the default stage. More expands directly in the existing Attachment HUD; five aircraft choices stay inline in rows of3 and2. No secondary WindowContainer or shop Activity remains.
 - GameplayManager owns respawn, scoring, world roots and shared spatial audio. FlightSystem integrates kinematic movement and sweeps against real room colliders. HandThrowSystem uses raw fingertip distance, keeps the grabbing hand fixed and converts global joints to plane-root coordinates.
-- Required device: PB3310PGL7130014B. Complete system room calibration before playing.
+- Required device: <device-serial>. Complete system room calibration before playing.
 - Build: `JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home ./gradlew :app:assembleInternalScanDebug :app:assembleInternalScanRelease`.
-- Debug-only SelfTestReceiver and SelfTestService now expect299 checks. Use `am startservice -n com.example.spatialpaperplane/.quality.SelfTestService --es command run`; verify current APK/run identity and do not reuse older169/197/225 results. Input fixtures are synthetic; room geometry, motion, contacts and audio use the real SDK. Capture the current durable progress guard before completion, compare exact preferences afterward and never roll back later player progress. Debug harnesses remain absent from Release. Human perception and physical alignment remain separate;30-minute soak is deferred.
+- Debug-only SelfTestReceiver and SelfTestService now expect356 checks. Use `am startservice -n com.example.spatialpaperplane/.quality.SelfTestService --es command run`; verify current APK/run identity and do not reuse older169/197/225 results. Input fixtures are synthetic; room geometry, motion, contacts and audio use the real SDK. Capture the current durable progress guard before completion, compare exact preferences afterward and never roll back later player progress. Debug harnesses remain absent from Release. Human perception and physical alignment remain separate;30-minute soak is deferred.
 - Default aircraft is38cm ahead and22cm below the current head, with nearby measured furniture clearance. Initial placement is rechecked after1500ms of room preparation; an idle aircraft stranded too far/low is recovered after300ms. Held/flying aircraft stay in world space.
-- HandThrowSystem requires a12cm near pinch, three distinct frames and70ms stability; release needs two distinct opening frames at least16ms apart. It preserves samples at the first actual opening so confirmation does not reduce throw speed. Collapsed hand data is rejected while anatomically valid tight pinches remain supported.
+- HandThrowSystem requires a12cm near pinch, three distinct frames and70ms stability; release needs at least3 distinct clear-opening frames spanning45ms (43.68mm fingertip gap). A stationary put-down returns the aircraft without a flight or reward. It preserves samples at the first actual opening so confirmation does not reduce throw speed. Collapsed hand data is rejected while anatomically valid tight pinches remain supported.
 - FlightSystem sweeps only the small nose region, including orientation changes. Wing/tail contacts do not trigger reflection, effects or rewards. Flight lifetime is14s; low-speed airflow lift is stronger, remains perpendicular to velocity and capped below gravity. Real floor contacts and coverage boundaries still settle.
 - Physical near-hand catch uses8cm range and stable pinch. Rethrowing continues flown distance/contact totals; carrying counts neither distance nor coins. Rewards settle once at the terminal end.
 - FlightFeedbackSystem magnifies model child groups smoothly by distance, up to3x; held aircraft return to normal. Root/collider/nose/grasp sizes stay unchanged.
@@ -62,16 +19,22 @@ For development, authoring, audit, unknown targets or arguments, ambiguity, or r
 - Current evidence and gaps: `quality/selftest/REPORT.md`; competition description: `quality/competition/SUBMISSION.md`.
 - Do not claim human gesture comfort or physical 6DoF alignment from synthetic input or a screenshot. Do not reuse a selftest result without checking its runId/pid and candidate scope.
 
-- BalloonChallenge adds up to24 warm-colored floating targets in measured room clearance; only an actual swept flight nose pops them. Clip nose paths before the nearest real furniture hit. Targets have no collider. Pops create16 confetti pieces, a750ms bounded effect and positional mono pop audio; no filled contact flash is used. Score rises10..60 points per pop, then stays60;10 points convert to1 coin only at terminal settlement. Catch/rethrow retains score; carrying earns nothing. Debug balloon-only scope is31 checks; full suite is299.
+- BalloonChallenge adds up to24 warm-colored floating targets in measured room clearance; only an actual swept flight nose pops them. Clip nose paths before the nearest real furniture hit. Targets have no collider. Pops create16 confetti pieces, a750ms bounded effect and positional mono pop audio; no filled contact flash is used. Score rises10..60 points per pop, then stays60;10 points convert to1 coin only at terminal settlement. Catch/rethrow retains score; carrying earns nothing. Debug balloon-only scope is31 checks; full suite is356.
 
-- Air ring: measured support plus upright metal tube in actual clearance, at least2.4m horizontally from the head at selection. Real MR environment lighting, metallic0.82/roughness0.22, no idle emissive glow. Success adds two bounded waves,36 rays and a native chime, cleared after1.05s. HUD remains a transparent instrument; More unfolds inline and closes on grab.299 checks include gold success FX.
+- Air ring: measured support plus upright metal tube in actual clearance, at least2.4m horizontally from the head at selection. Real MR environment lighting, metallic0.82/roughness0.22, no idle emissive glow. Success adds two bounded waves,36 rays and a native chime, cleared after1.05s. HUD remains a transparent instrument; More unfolds inline and closes on grab.356 checks include gold success FX.
 
 - Connected goals: RoomFlightPath tests actual coverage and furniture clearance from several nearby release poses.3–7 warm balloons form a route to the metal ring, with small direction arrows. Completing the route adds4 coins. BankShotChallenge adds6-coin balloon /10-coin ring bonus after any verified native furniture nose bounce, settled once. There are no furniture overlays or location markers. CatchCueFx predicts a nearby tracked hand, shows a visual halo and positional chime without flight force or an automatic grab. Catch still requires8cm proximity,3 distinct frames and40ms active pinch; idle grab remains70ms. Resources are preloaded before play.
 
-- Balloon targets freeze the completed room snapshot before appearing. Keep target entities and layout across plane respawn; pop hides the model children, the next round restores them in place. Plane-local roomReady dips do not clear a valid room snapshot. Real room teardown or a moved gold-ring target still clears all targets. Balloon pops use colored confetti and audio without a filled contact flash; aircraft default particle sprites are hidden; FlightPathFx uses actual motion segments. Full regression is299, balloon-only31 and feedback-trajectory-and-grip60; see balloon-flicker local review.
+- Balloon targets freeze the completed room snapshot before appearing. Keep target entities and layout across plane respawn; pop hides the model children, the next round restores them in place. Plane-local roomReady dips do not clear a valid room snapshot. Real room teardown or a moved gold-ring target still clears all targets. Balloon pops use colored confetti and audio without a filled contact flash; aircraft default particle sprites are hidden; FlightPathFx uses actual motion segments. Full regression is356, balloon-only31 and feedback-trajectory-and-grip94; see balloon-flicker local review.
 
 - Furniture overlays, arrows and text have been removed at the user request. Pop and passage sounds remain attached to actual world-space event positions; monoPCM peaks retain1dB headroom, with gentler manual room-scale attenuation for clear feedback.
 
-- AimGuide shows a three-second curved glide and real furniture rebound preview only while deliberately holding with valid room/tracking data. TrajectoryPlanner integrates the same GlideMotion and sweeps the nose against real mesh; the preview never changes aircraft velocity or scores. Stationary input uses a labeled reference, recent fitted input uses measured launch velocity; release hides it. Reference bounce variation is the midpoint and does not promise an exact later path. GripAim keeps held pitch near level and suppresses small wrist noise; grip offset is fixed near the center while translation and measured release remain immediate. FlightPathFx draws at most16 thin segments from actual flight, each bounded to0.65s; default main/sub particle sprites stay hidden. Feedback-trajectory-and-grip scope is60 checks; full suite299 is not claimed executed.
+- AimGuide shows a three-second curved glide and real furniture rebound preview only while deliberately holding with valid room/tracking data. TrajectoryPlanner integrates the same GlideMotion and sweeps the nose against real mesh; the preview never changes aircraft velocity or scores. Stationary input uses a labeled reference, recent fitted input uses measured launch velocity; release hides it. Reference bounce variation is the midpoint and does not promise an exact later path. GripAim keeps held pitch near level and suppresses small wrist noise; grip offset is fixed near the center while translation and measured release remain immediate. FlightPathFx draws at most16 thin segments from actual flight, each bounded to0.65s; default main/sub particle sprites stay hidden. Feedback-trajectory-and-grip scope is94 checks; full356 short regression has passed.
 
-- Closed held fingertips keep visual aircraft contact at their current midpoint; on opening, freeze the last closed contact in palm space. The separate immutable palm reference still owns velocity fitting, so finger flex cannot inject flight force. Current feedback-trajectory-and-grip scope60 includes stationary-palm fingertip flex; full299 remains unexecuted.
+- Closed held fingertips keep visual aircraft contact at their current midpoint; on opening, freeze the last closed contact in palm space. Actual palm translation owns velocity fitting; stationary wrist rotation and finger flex add no throw impulse. The first clear-opening samples require20mm displacement and0.35m/s measured speed. Current feedback-trajectory-and-grip scope94 includes stationary-palm fingertip flex; full356 short regression has passed.
+
+- Five GLB types are CLASSIC, GLIDER, JET, FLYING_WING, CRUISER. The approved classic/glider bytes remain unchanged. Coin thresholds are0/40/120/240/400;600 is the final ability level. Advanced generated airframes contain no legacy floating gold triangles. GeneratedPlaneModels.prepare(context) loads normalized bounds before gameplay, and NoseContact uses the actual front-Z bound for every aircraft. The current scoped suite includes15 ledger checks and5 loaded-catalog checks, totaling94; full356 short regression has passed.
+
+- Genuine newly unlocked aircraft increment GameState.unlockRevision; loading progress does not announce old unlocks. UnlockShowcaseFx clones the actual new model for a3.2-second rise/unfold/rotation with18 small gold sparks and mono positional sound. It has no PaperPlaneComponent, collision body or rewards; grabbing, pause, expiry and room loss clear it. The owner is growth.aircraft-unlock inside the existing Stage.
+
+- The current flying-wing GLB uses AI Studio asset7644737813 generated from the actual uploaded original reference image. It already exposes fuselage/left_wing/right_wing; the separate semantic-splitting step did not complete. Its inspected source nose is+Y, normalized by a-90degree X rotation into flight-Z; source thickness becomes world-Y. All five triangle and texture budgets are checked. Nose inset and region size scale with short-airframe length.

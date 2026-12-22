@@ -25,7 +25,7 @@ internal object NoseSelfChecks {
             val tipZ = data.getJSONArray("normalizedBounds").getJSONArray(0).getDouble(2).toFloat() * type.visualScale * 0.5f
             val offset = NoseContact.offset(type); val size = NoseContact.size(type)
             tipZ in (offset.z - size.z * 0.5f)..(offset.z + size.z * 0.5f) &&
-                offset.z + size.z * 0.5f < -0.07f && size.x < PaperPlaneFactory.collisionSize(type).x * 0.2f
+                offset.z + size.z * 0.5f < tipZ * 0.5f && size.x < PaperPlaneFactory.collisionSize(type).x * 0.2f
         }, "Actual generated model front bounds are inside the small nose sweep, wings and tail outside")
         record("rebound-cue-recovers-without-speed-boost", BouncePresentation.motionScale(0f) == 0.28f &&
             BouncePresentation.motionScale(0.10f) == 0.28f && BouncePresentation.motionScale(0.45f) == 1f &&

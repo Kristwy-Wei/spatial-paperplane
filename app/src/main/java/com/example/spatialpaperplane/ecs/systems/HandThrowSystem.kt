@@ -38,6 +38,7 @@ class HandThrowSystem : System() {
     private var candidateFrames = 0
     private var openStartNs = 0L
     private var openFrameNs = 0L
+    private var openFrames = 0
     private var releaseSamples: List<Sample> = emptyList()
 
     data class HandDiagnostic(val frameAgeMs: Long, val right: Boolean?, val pinch: Float?,
@@ -179,9 +180,9 @@ class HandThrowSystem : System() {
                     hand.joint(HandJoint.Index.INDEX_TIP).position) * 0.5f - palm.position)
             visualGripInPalm = gripInPalm
             previousGripPoint = null
-            gripRotationInPalm = GripAim.rotationInPalm(gripInPalm)
-            val desired=root.convertRotationFrom(palm.rotation * gripRotationInPalm, null)
-            tx.quaternion=GripAim.comfortable(tx.quaternion,desired,1f)
+            // Preserve the visible nose at contact; wrist changes rotate this fixed grip.
+            // A palm-to-fingertip vector must not snap the aircraft sideways on acquisition.
+            gripRotationInPalm = palm.rotation.conjugate() * root.convertRotationTo(tx.quaternion, null)
             // A single, near-center grip avoids the long lever arm from pinching a wing.
             gripOffset = Vector3(0f,-0.01f,0.015f)
             tx.position = pinchPosition + tx.quaternion.rotateVector(gripOffset)
@@ -210,8 +211,9 @@ class HandThrowSystem : System() {
         }
         val visualGripPoint = if (!fingersOpening) pinchPosition else
             root.convertPositionFrom(palm.position + palm.rotation.rotateVector(visualGripInPalm), null)
-        // The motion fit retains its rigid palm reference; finger flex cannot add throw energy.
-        val gripPoint = root.convertPositionFrom(palm.position + palm.rotation.rotateVector(gripInPalm), null)
+        // Palm translation measures the throw. Rotating a stationary wrist or flexing
+        // touching fingertips cannot create a virtual lever-arm launch velocity.
+        val gripPoint = root.convertPositionFrom(palm.position, null)
         val frameTime = handFrame.timeNs
         val previous = previousGripPoint
         val interval = previous?.let { (frameTime - it.time) / 1_000_000_000f }
@@ -244,14 +246,20 @@ class HandThrowSystem : System() {
             val measured=ThrowMotion.estimateVelocity(history.map {ThrowMotion.Sample(it.position,it.time)})
             AimGuide.publishHandVelocity(ThrowMotion.launchVelocity(measured,comp.planeType,GameState.throwForceMultiplier()),frameTime)
         }
-        if (pinch > GameConfig.PINCH_RELEASE_THRESHOLD) { openStartNs = 0L; releaseSamples = emptyList() }
+        if (pinch > GameConfig.PINCH_RELEASE_THRESHOLD) {
+            openStartNs = 0L; openFrames = 0; releaseSamples = emptyList()
+        }
         if (pinch <= GameConfig.PINCH_RELEASE_THRESHOLD) {
             if (openStartNs == 0L) {
                 openStartNs = handFrame.timeNs; openFrameNs = handFrame.timeNs
+                openFrames = 1
                 releaseSamples = history.toList()
                 return
             }
-            if (handFrame.timeNs == openFrameNs || handFrame.timeNs - openStartNs < GameConfig.RELEASE_CONFIRM_NS) return
+            if (handFrame.timeNs == openFrameNs) return
+            openFrames++; openFrameNs = handFrame.timeNs
+            if (openFrames < GameConfig.RELEASE_CONFIRM_FRAMES ||
+                handFrame.timeNs - openStartNs < GameConfig.RELEASE_CONFIRM_NS) return
             openStartNs = 0L
             if (!coherent || !GameplayManager.canThrow() || !MeshScanManager.contains(gripPoint, root)) {
                 GameplayManager.lastThrowRejection = when {
@@ -274,6 +282,19 @@ class HandThrowSystem : System() {
             val handVelocity = if (latestSample != null && handFrame.timeNs - latestSample <= 150_000_000L)
                 ThrowMotion.estimateVelocity(releaseSamples.map { ThrowMotion.Sample(it.position, it.time) })
             else Vector3.ZERO
+            val displacement = releaseSamples.firstOrNull()?.let { first ->
+                (releaseSamples.last().position - first.position).length()
+            } ?: 0f
+            if (handVelocity.length() < GameConfig.MIN_THROW_HAND_SPEED ||
+                displacement < GameConfig.MIN_THROW_DISPLACEMENT) {
+                // An intentional put-down is not a scored flight, even after a wrist turn.
+                GameplayManager.lastThrowRejection = "release without throw motion"
+                GameState.lastLaunchSpeed = 0f
+                grabbingRight = null; history.clear(); releaseSamples = emptyList()
+                GameplayManager.spawnPlane(forceRespawn = true)
+                GameState.status = "已放回 · 捏住后甩手投掷"
+                return
+            }
             comp.velocity = ThrowMotion.launchVelocity(handVelocity, comp.planeType, GameState.throwForceMultiplier())
             GameState.lastLaunchSpeed = comp.velocity.length()
             if(!HandState.testInput)AimGuide.rememberRealThrow(GameState.lastLaunchSpeed)

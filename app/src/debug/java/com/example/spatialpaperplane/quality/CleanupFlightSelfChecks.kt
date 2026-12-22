@@ -52,10 +52,10 @@ internal object CleanupFlightSelfChecks {
         // Carry the hand continuously; teleporting to the surface correctly triggers
         // the discontinuous-tracking guard rather than a physical contact release.
         repeat(20) { i ->
-            SyntheticHands.feedHand(touchingStart + (contactGrip - touchingStart) * ((i + 1) / 20f), true, true)
+            SyntheticHands.feedHand(touchingStart + (contactGrip + Vector3(0f,0.08f,0f) - touchingStart) * ((i + 1) / 20f), true, true)
             delay(16)
         }
-        repeat(4) { SyntheticHands.feedHand(contactGrip, true, true); delay(16) }
+        repeat(4) { i -> SyntheticHands.feedHand(contactGrip+Vector3(0f,(3-i)*0.02f,0f),true,true);delay(16) }
         SyntheticHands.feedHand(contactGrip, false, true)
         val contactSettled = withTimeoutOrNull(1000) { while (!touchingComp.hasHitMesh) delay(10); true } == true
         record("held-contact-release-stops-at-mesh", contactSettled && touchingComp.endReason == FlightEnd.MESH_HIT,

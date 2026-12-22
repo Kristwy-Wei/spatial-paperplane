@@ -36,8 +36,7 @@ internal object PlaneVisualSelfChecks {
     }
 
     fun run(context: Context, record: (String, Boolean, Any) -> Unit) {
-        val variants = listOf(PlaneType.CLASSIC to 0, PlaneType.GLIDER to 1, PlaneType.JET to 2,
-            PlaneType.JET to 3, PlaneType.JET to 4, PlaneType.JET to 5)
+        val variants = PlaneType.entries.mapIndexed { index,type -> type to index } + (PlaneType.CRUISER to 5)
         val planes = variants.map { (type,tier) -> PaperPlaneFactory.create(type,tier) }
         try {
             planes.forEach { plane -> repeat(5) { PaperPlaneFactory.updateWings(plane,true,0.05f) } }
@@ -45,29 +44,30 @@ internal object PlaneVisualSelfChecks {
             fun meshPositions(root: Entity): List<Float> = children(root).flatMap {
                 it.components[ModelComponent::class.java]?.mesh?.getPositions()?.toList() ?: emptyList()
             }
-            val wings = planes.take(3).map { plane -> plane.getChildren().filter { it.getName() in listOf("PaperWingLeft", "PaperWingRight") } }
+            val wings = planes.take(5).map { plane -> plane.getChildren().filter { it.getName() in listOf("PaperWingLeft", "PaperWingRight") } }
             val fingerprints = wings.map { pair -> meshPositions(pair.single { it.getName() == "PaperWingLeft" }).hashCode() }
-            val valid = all.take(3).all { nodes -> nodes.all { node ->
+            val valid = all.take(5).all { nodes -> nodes.all { node ->
                 node.components[ModelComponent::class.java]?.mesh?.let { mesh ->
                     val positions = mesh.getPositions(); val indices = mesh.getTriangleIndices()
                     positions.all { it.isFinite() } && indices.isNotEmpty() && indices.all { it in 0 until positions.size / 3 }
                 } ?: true
             } }
-            record("three-aircraft-have-distinct-silhouettes", fingerprints.toSet().size == 3 && valid && wings.all { it.size == 2 },
+            record("five-aircraft-have-distinct-silhouettes", fingerprints.toSet().size == 5 && valid && wings.all { it.size == 2 },
                 "Actual generated GLB wing geometry differs; complete finite meshes and both hinge groups")
             fun span(pair: List<Entity>): Float = pair.flatMap(::meshPositions).filterIndexed { i, _ -> i % 3 == 0 }.maxOf { kotlin.math.abs(it) }
             val gliderTail = all[1].single { it.getName() == "TailStabilizer" }
             record("glider-has-long-wings-and-tail", span(wings[1]) > span(wings[0]) * 1.35f && meshPositions(gliderTail).isNotEmpty(),
                 "Generated glider wings are wider than classic; actual separate tail geometry")
             val jetWing = meshPositions(wings[2].single { it.getName() == "PaperWingLeft" })
-            val fins = all[2].filter { it.getName().startsWith("GeneratedFin_") }.flatMap(::meshPositions)
+            val body = all[2].single { it.getName() == "GeneratedBody" }
+            val fins = meshPositions(body).chunked(3).filter { it.size==3 && it[1]>0.025f && it[2]>0.06f }.flatten()
             record("jet-has-swept-delta-wing-and-twin-fins", jetWing.filterIndexed { i, _ -> i % 3 == 2 }.any { it > 0.08f } &&
                 fins.filterIndexed { i, _ -> i % 3 == 0 }.any { it < -0.02f } &&
                 fins.filterIndexed { i, _ -> i % 3 == 0 }.any { it > 0.02f },
                 "Generated rear wing extent and real raised fins on both sides")
-            val counts = all.drop(2).map { nodes -> nodes.sumOf { it.components[ModelComponent::class.java]?.mesh?.getPositions()?.size ?: 0 } }
-            record("each-late-upgrade-adds-visible-geometry", counts.zipWithNext().all { it.second > it.first },
-                "Tier2/3/4/5 SDK geometry grows with canards, wingtip folds and raised spine: $counts")
+            val advanced = all.slice(2..4).map { nodes -> nodes.flatMap { it.components[ModelComponent::class.java]?.mesh?.getPositions()?.toList() ?: emptyList() } }
+            record("late-aircraft-upgrades-have-distinct-generated-geometry", advanced.map {it.hashCode()}.toSet().size==3 &&
+                advanced.all {it.size>3000}, "Jet, flying wing and cruiser use detailed independent geometry")
             val pure = all.all { nodes -> nodes.drop(1).all { it.components[CollisionComponent::class.java] == null } }
             val within = planes.zip(variants).all { (plane,variant) ->
                 val half = PaperPlaneFactory.collisionSize(variant.first) * 0.5f

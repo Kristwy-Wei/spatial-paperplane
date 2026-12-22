@@ -1,17 +1,11 @@
-# 当前候选：滑翔轨迹规划与稳定握持
+# Current verification · 2026-12-22
 
-2026-12-22 当前候选 **60/60专项通过**（runId1797912461059 / PID16818），覆盖气球31项、金环10项、真实家具反弹奖励6项、曲线规划7项和握持6项。输入是合成手部关节；房间、运动、碰撞、音频和组件来自指定真机SDK。当前保护快照、测试前后存档逐项一致；之后玩家进度继续保留。
+The current candidate passed **94/94 focused checks and 356/356 full short-regression checks** on the required PICO hardware. Inputs are synthetic hand joints; room geometry, physics, contacts, loaded models and audio use the real SDK. This does not certify human grip comfort or physical room alignment.
 
-抓住飞机时显示前三秒滑翔曲线，使用真实GlideMotion和机头扫掠，遇到家具可预测耗能反弹，按反弹段分色，并计算路径上的气球和金环。静止时清楚标注参考，甩手时采用近期实测速度；松手、追踪失效或房间不可用就收起。它只读，不施力、不自动转向、不计分；反弹随机性与较低频的预测扫掠使实际后续路径存在差异，三秒预览不代表完整飞行距离。
+The change preserves aircraft heading on acquisition, requires a clear sustained opening and measured palm motion, returns a stationary put-down without flight rewards, and introduces five generated aircraft with automatic coin milestones. A genuine newly unlocked aircraft reveals its actual model with rise, wing unfolding, rotation, gold sparks and positional audio. The flying-wing model was regenerated from an original uploaded tailless reference; its original GLB exposes fuselage and both wings. Axis, pivots, triangle budget and textures were validated locally.
 
-握持改为机身中部固定抓点，抑制微抖和过陡俯仰，平移直接跟手。自测确认陡手腕不会把飞机竖直、微小扰动不大幅转向，真实释放仍使用原位置随时间拟合。家具箭头、文字和引导点继续保持删除。
+Independent builds compared112 compilation inputs and matched409 Debug/405 Release runtime entries. Ordinary Release installation, inline menus, restart, native progress preservation and the five-owner non-truncated Accessibility audit passed with zero errors. Release contains none of the debug regression entry points.
 
-普通Release已安装，启动、更多原HUD展开/收起、重启后的金币和机型保持通过。四个必需空间节点均发现，审计0错误/0警告、快照未截断；当前进程无新崩溃匹配。104项构建输入固定，独立构建Debug404项、Release400项运行内容一致，Debug夹具不进入Release。
+[Portable verification summary](current-summary.json) · [Build and play instructions](../../README.md) · [Competition description](../competition/SUBMISSION.md).
 
-Release SHA256：`6ab211fb105334d5d4bc9624a770d9c3db3b28b2e1154f12105df9da12362ff7`。交付包：`artifacts/competition-demo/spatial-paperplane-trajectory-release-1.0.apk`。[专项摘要](balloons/regression-summary.json) · [候选身份](landing-challenge/candidate-summary.json) · [工程门禁](landing-challenge/engineering-gate.json)。
-
-事件关联的真机合成握持截图已采集，能确认线段渲染；静置头显视角只见局部，不能据此验收完整路线可读性、真人瞄准舒适度或走动对齐。原始截图、录像、真实房间和存档仅本地保留。当前完整299项未运行，之前280/286中六项路线净空缺口仍保留。没有30分钟长稳、当前AppFPS或同版本连续真人实录；正式提交未执行。
-
-
-最新11:58:46的9.134656秒真人录屏显示飞机横穿掌心，未贴当前拇指/食指捏合中点。闭合时显示接触点现直接跟随当前指尖；开指时使用最后闭合接触的掌心参考，投掷速度仍独立使用原掌心拟合。新增固定掌心、指尖移动2.5厘米的检查：接触误差小于2毫米，无投掷速度。这是代码路径验证，修正后的真人贴合观感尚未验收。
-
+App FPS was unavailable in the current profiler. The30-minute soak is deferred by the user. Current human grip perception, room alignment, spatial audio perception and formal VibeLab/competition submission remain unverified. Original recordings, room captures, preferences and logs are kept only in the local engineering workspace.

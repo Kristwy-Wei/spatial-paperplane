@@ -1,5 +1,7 @@
 package com.example.spatialpaperplane.quality
 
+import com.example.spatialpaperplane.ecs.systems.UnlockShowcaseFx
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -322,6 +324,8 @@ class SelfTestReceiver : BroadcastReceiver() {
         val savedUnlocked = GameState.unlockedPlanes.toMap()
         val savedRecord = GameState.lastFlightWasRecord
         val savedUnlockMessage = GameState.lastUnlockMessage
+        val savedUnlockRevision = GameState.unlockRevision
+        val savedUnlockedPlane = GameState.lastUnlockedPlane
         val savedGrowthMessage = GameState.lastGrowthMessage
         val savedChallenge = GameState.challengeIndex
         val savedChallengeCompleted = GameState.lastChallengeCompleted
@@ -395,7 +399,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             CatchSelfChecks.run(::record)
             VisibilitySelfChecks.run(::record)
             }
-            runRoomInteractionChecks(balloonsOnly, feedbackOnly, ::record)
+            runRoomInteractionChecks(context, balloonsOnly, feedbackOnly, ::record)
         } catch (e: Exception) {
             error = e.stackTraceToString()
             record("execution-error", false, error)
@@ -403,6 +407,8 @@ class SelfTestReceiver : BroadcastReceiver() {
             HandState.right = null; HandState.left = null
             HandState.hasRight = false; HandState.hasLeft = false; HandState.lastFrameNs = 0L
             GameState.handLabel = "未检测到手"; GameState.pinching = false
+            UnlockShowcaseFx.clear()
+            GameState.unlockRevision = savedUnlockRevision; GameState.lastUnlockedPlane = savedUnlockedPlane
             GameState.coins = savedCoins; GameState.bestDistance = savedBest
             GameState.lifetimeCoins = savedLifetimeCoins
             GameState.upgrades.clear(); GameState.upgrades.putAll(savedUpgrades)
@@ -440,7 +446,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             GameState.showHelp = savedHelp
             PlayerProgressGuard.complete(context)
             val output = JSONObject().put("runId", runId).put("pid", android.os.Process.myPid())
-                .put("complete", error == null && results.length() == if (balloonsOnly) 31 else if(feedbackOnly)60 else EXPECTED_CHECKS)
+                .put("complete", error == null && results.length() == if (balloonsOnly) 31 else if(feedbackOnly)94 else EXPECTED_CHECKS)
                 .put("scope", if (balloonsOnly) "balloons-only" else if(feedbackOnly)"feedback-and-aim" else "full-regression")
                 .put("error", error ?: JSONObject.NULL)
                 .put("input", "synthetic hand joint poses; real SDK ECS and real scanned room")
@@ -454,19 +460,22 @@ class SelfTestReceiver : BroadcastReceiver() {
 
     // Keep the late interaction suspend points out of the large save/restore
     // continuation; ART on the target device can abort while resuming that frame.
-    private suspend fun runRoomInteractionChecks(balloonsOnly: Boolean, feedbackOnly: Boolean, record: (String, Boolean, Any) -> Unit) {
+    private suspend fun runRoomInteractionChecks(context: Context, balloonsOnly: Boolean, feedbackOnly: Boolean, record: (String, Boolean, Any) -> Unit) {
+        if (feedbackOnly) CoinGrowthSelfChecks.run(record)
         BalloonSelfChecks.run(record)
         if (!balloonsOnly) {
+            AircraftCatalogSelfChecks.run(context,record)
             AirRingSelfChecks.run(record)
             if(!feedbackOnly)RouteSelfChecks.run(record)
             BankShotSelfChecks.run(record)
             if(!feedbackOnly)CatchCueSelfChecks.run(record)
             AimSelfChecks.run(record)
             GripSelfChecks.run(record)
+            UnlockShowcaseSelfChecks.run(record)
         }
     }
 
-    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 299 }
+    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 356 }
 }
 
 internal object SyntheticHands {
@@ -507,9 +516,13 @@ internal object SyntheticHands {
         if (!closed && repeatOpen) {
             val frame = HandState.snapshot()
             repeatedOpen = CoroutineScope(Dispatchers.Main).launch {
-                delay(20)
-                if (HandState.testInput && HandState.snapshot() === frame)
+                var published = frame
+                repeat(4) {
+                    delay(20)
+                    if (!HandState.testInput || HandState.snapshot() !== published) return@launch
                     HandState.publishFrame(frame.right,frame.left,SystemClock.elapsedRealtimeNanos())
+                    published = HandState.snapshot()
+                }
             }
         }
     }

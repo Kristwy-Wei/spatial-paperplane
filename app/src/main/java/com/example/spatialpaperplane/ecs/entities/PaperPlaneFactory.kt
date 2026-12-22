@@ -53,14 +53,18 @@ object PaperPlaneFactory {
     private fun halfSpan(type: PlaneType): Float = when (type) {
         PlaneType.GLIDER -> 0.43f
         PlaneType.JET -> 0.24f
+        PlaneType.FLYING_WING -> 0.40f
+        PlaneType.CRUISER -> 0.32f
         else -> HALF_SPAN
     }
 
     fun collisionSize(type: PlaneType): Vector3 =
-        Vector3(2f * halfSpan(type) + 0.02f, if (type == PlaneType.JET) 0.20f else 0.12f, 0.64f) * (type.visualScale * 0.5f)
+        Vector3(2f * halfSpan(type) + 0.02f, if (type in listOf(PlaneType.JET,PlaneType.CRUISER)) 0.20f else 0.12f, 0.64f) * (type.visualScale * 0.5f)
 
     private val detailMeshes = HashMap<Triple<PlaneType, Int, Int>, MeshResource>()
     private fun detailMesh(type: PlaneType, tier: Int, side: Int = 0): MeshResource? {
+        // Detailed advanced airframes carry their own folds; keep floating gold triangles off them.
+        if (type in listOf(PlaneType.JET,PlaneType.FLYING_WING,PlaneType.CRUISER)) return null
         val key = Triple(type, tier, side)
         detailMeshes[key]?.let { return it }
         val vertices = ArrayList<Vector3>()
@@ -130,7 +134,7 @@ object PaperPlaneFactory {
                 setName("AdvancedOrigamiFolds")
                 components[TransformComponent::class.java]?.position = Vector3(0f, hingeHeight, 0f)
             }) }
-            if(tier < 3) accentMaterial.close()
+            if(tier < 3 || type in listOf(PlaneType.JET,PlaneType.FLYING_WING,PlaneType.CRUISER)) accentMaterial.close()
             updateWings(this, false, 0f)
             components.set(ObjectAudioComponent(volume = 0.7f, distanceAttenuationMode = DistanceAttenuationMode.FIXED, reverbVolume = 0.15f))
             components.set(

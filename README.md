@@ -1,14 +1,14 @@
 # Spatial Paper Plane · 纸飞机空间飞行
 
-当前版本修复抓取前气球整组闪现，保留气球在真实房间中的位置并原地补回。默认白色粒子尾迹已隐藏，改用实际飞行路径的细线；爆破和穿环空间音更清楚。抓住飞机时显示前三秒的滑翔曲线，依据当前姿态和真实房间预测家具接触、耗能反弹、气球与穿环。静止时标注“参考”，甩手时采用近期实测速度；松手后隐藏，实际飞机仍按真实投掷速度自然飞行。握持点靠近机身中部，抑制微抖和过陡俯仰，平移仍即时跟手。家具上不再显示标记、箭头或文字，真实反弹仍可触发连击和奖励。工程结果见[验证报告](quality/selftest/REPORT.md)，本轮不做30分钟长稳。
+当前版本修正新机型前后轴向；抓取保留原有机头朝向，必须明显张手并有实际甩手运动才放飞，短暂开指、放松捏合和原地转腕不会误发射。新飞机真正解锁时会浮起、展开并旋转展示，配合金色碎光与空间提示音；抓住飞机立即收起展示。继续保留抓取前气球整组闪现的修复，保留气球在真实房间中的位置并原地补回。默认白色粒子尾迹已隐藏，改用实际飞行路径的细线；爆破和穿环空间音更清楚。抓住飞机时显示前三秒的滑翔曲线，依据当前姿态和真实房间预测家具接触、耗能反弹、气球与穿环。静止时标注“参考”，甩手时采用近期实测速度；松手后隐藏，实际飞机仍按真实投掷速度自然飞行。握持点靠近机身中部，抑制微抖和过陡俯仰，平移仍即时跟手。家具上不再显示标记、箭头或文字，真实反弹仍可触发连击和奖励。工程结果见[验证报告](quality/selftest/REPORT.md)，本轮不做30分钟长稳。
 
 用手捏住纸飞机，在自己扫描过的真实房间里投掷。家具和墙面是障碍物；每次有效飞行都有路程记录和金币结算，积累金币自动升级，并可切换已解锁的飞机。
 
-这是独立编写的 PICO Spatial XR Demo，玩法灵感来自 [Paper Plane Fly the World](https://play.google.com/store/apps/details?id=com.markhorstudio.PaperPlaneFlytheWorld)。三款基础飞机由用户指定的 AI Studio 平台生成，应用保留生成模型与材质，再统一机头方向、尺寸和折叠部件；音效与后续等级折痕在本项目中制作。
+这是独立编写的 PICO Spatial XR Demo，玩法灵感来自 [Paper Plane Fly the World](https://play.google.com/store/apps/details?id=com.markhorstudio.PaperPlaneFlytheWorld)。五款基础飞机由用户指定的 AI Studio 平台生成，应用保留生成模型与材质，再统一机头方向、尺寸和折叠部件；音效与后续等级折痕在本项目中制作。
 
 ## 玩法
 
-新手先完成一个目标：**成功扔出一次**。捏住飞机，看到“已抓住”后，小幅向前推手并松开。之后尝试让飞机穿过房间净空中的悬浮金环，也可利用墙面或家具边缘反弹。平整表面落地、到达扫描覆盖边缘或飞满 14 秒会结算并自动重生，没有生命次数和扣分惩罚。经典纸飞机初始可用，累计获得 40 金币自动进化滑翔机、120 金币进化喷气式，240、400、600 金币继续提升投掷响应和滑翔能力；升级不扣金币。
+新手先完成一个目标：**成功扔出一次**。捏住飞机，看到“已抓住”后，小幅向前推手并松开。之后尝试让飞机穿过房间净空中的悬浮金环，也可利用墙面或家具边缘反弹。平整表面落地、到达扫描覆盖边缘或飞满 14 秒会结算并自动重生，没有生命次数和扣分惩罚。经典纸飞机初始可用，累计获得 40 金币自动进化滑翔机、120 金币进化喷气式，240 金币进化飞翼式、400 金币进化巡航式，600 金币提升最后一级飞行能力；升级不扣金币。
 
 
 1. 打开游戏，尚未确认完成本房间系统标定时，会自动打开系统房间标定。先按系统流程完成当前房间及家具扫描，再返回游戏。
@@ -20,9 +20,9 @@
 
 结算时 3–8 枚金色视觉金币从飞机飞向 HUD，奖励数字短暂上浮、金币计数轻微放大；金币到账只结算一次，视觉金币没有碰撞体。
 
-6. 点击“⋯”直接在原HUD下方展开飞机切换、玩法和重新放置。原仪表保留，三款飞机直接在这里切换；房间数据不可用时才出现标定恢复入口。点击“收起”折回，抓住飞机也自动收起。没有独立切换窗口。
+6. 点击“⋯”直接在原HUD下方展开飞机切换、玩法和重新放置。原仪表保留，五款飞机分两行在这里切换；房间数据不可用时才出现标定恢复入口。点击“收起”折回，抓住飞机也自动收起。没有独立切换窗口。
 
-默认飞机与每次重生位于身前约 38 厘米、头部下方约 22 厘米；按水平朝向放置，必要时在附近避让真实家具。首次房间准备期间会重新确认当前头部位置；空闲飞机持续过低或离开身前时，自动回到附近可拿取处，抓住和飞行时保持原位置。“重新放置飞机”使用同一近身位置；手部跟踪中断会取消抓取。HUD改为透明飞行仪表，常驻路程、气球分数与金币，动作只显示短提示；使用原生 CONTINUOUS 相机锚点，偏移为 `(0, 0.36, -1.2)` 米；抓取时收起“更多”并禁用其入口，房间就绪时隐藏标定按钮，减少操控干扰。握持偏移固定在机身中部，减少夹住机翼形成的长杠杆；保持抓起时的掌心参考方向，压低过陡俯仰并抑制微小抖动，主动转腕仍可调整方向，平移直接跟随手部；开指不会重新定义瞄准方向。手部左右姿态与时间以完整帧共同发布、共同读取；投掷速度使用松手前约 80 毫秒的不同追踪帧，做位置随时间的加权拟合，避免开指回撤与端点抖动；没有固定起步速度，轻放会自然落下。飞机飞回手边时可在8厘米内稳定捏住，再松手投出接力；接力保留实际飞行路程和反弹数，最后统一结算，拿着移动不计路程。飞行外观随距离渐进放大、最多3倍，靠近手时恢复正常；抓取范围、机头扫掠体积与飞行物理不随外观放大。扫描网格默认隐藏，游戏不提供二次扫描操作；结果停留 1.2 秒，上次路程在重生后保留。
+默认飞机与每次重生位于身前约 38 厘米、头部下方约 22 厘米；按水平朝向放置，必要时在附近避让真实家具。首次房间准备期间会重新确认当前头部位置；空闲飞机持续过低或离开身前时，自动回到附近可拿取处，抓住和飞行时保持原位置。“重新放置飞机”使用同一近身位置；手部跟踪中断会取消抓取。HUD改为透明飞行仪表，常驻路程、气球分数与金币，动作只显示短提示；使用原生 CONTINUOUS 相机锚点，偏移为 `(0, 0.36, -1.2)` 米；抓取时收起“更多”并禁用其入口，房间就绪时隐藏标定按钮，减少操控干扰。握持偏移固定在机身中部，减少夹住机翼形成的长杠杆；保持抓起时的掌心参考方向，压低过陡俯仰并抑制微小抖动，主动转腕仍可调整方向，平移直接跟随手部；开指不会重新定义瞄准方向。手部左右姿态与时间以完整帧共同发布、共同读取；投掷速度使用松手前约 80 毫秒的不同追踪帧，做位置随时间的加权拟合，避免开指回撤与端点抖动；没有固定起步速度，没有甩手而直接张手时会放回飞机，不计飞行或奖励。飞机飞回手边时可在8厘米内稳定捏住，再松手投出接力；接力保留实际飞行路程和反弹数，最后统一结算，拿着移动不计路程。飞行外观随距离渐进放大、最多3倍，靠近手时恢复正常；抓取范围、机头扫掠体积与飞行物理不随外观放大。扫描网格默认隐藏，游戏不提供二次扫描操作；结果停留 1.2 秒，上次路程在重生后保留。
 
 “房间已就绪”表示用户已确认本房间系统标定，开场再次读取的网格与姿态已加载，并且飞机当前位置存在真实 Mesh 覆盖；不代表房间没有扫描缺口。开场 1.2 秒重采样是应用策略，不是 SDK 的重定位完成保证。明显的头部坐标跳变会暂停并重新读取整份房间数据。扫描存在缺口时，缺口处松手会取消投掷，飞行到缺口边界也会停止。初始网格查询返回空时，应用继续接收后续真实网格，不立即停止扫描服务。
 
@@ -37,7 +37,7 @@
 ## 技术与构建
 
 - Kotlin + PICO Spatial SDK BOM **6.2.8**，Android API 35、arm64。
-- 已测试设备：PB3310PGL7130014B / B3110 / PICO OS 0.11.53。
+- 已在 PICO 实机上完成专项与完整短回归。
 - 手部追踪使用拇指／食指尖距离识别捏合，兼容设备原生 HandPinch 无有效数据的情况。
 - `HMDTrackingProvider` 提供头部坐标；飞机和房间 Mesh 使用同一世界坐标和物理世界。
 - `convexCast` 检查每个飞行子步的扫掠体积；扫描包围盒与已加载真实网格的不可变三角形快照共同限制飞行覆盖区域，保留凹形扫描缺口；准备阶段接收当前真实网格，首次有效抓取后固定该轮碰撞与覆盖；重读/暂停清理后才重新加载。扫描范围外松手会取消投掷。
@@ -56,30 +56,30 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home \
 调试包包含独立的自测入口，Release 包不包含该 Receiver。自测输入为**合成手部关节**，运动、碰撞、音频和房间数据使用真机上的实际 SDK：
 
 ```bash
-adb -s PB3310PGL7130014B shell am broadcast \
+adb -s "${PICO_DEVICE}" shell am broadcast \
   -a com.example.spatialpaperplane.SELFTEST \
   -n com.example.spatialpaperplane/.quality.SelfTestReceiver --es command run
-adb -s PB3310PGL7130014B shell run-as com.example.spatialpaperplane cat files/selftest.json
+adb -s "${PICO_DEVICE}" shell run-as com.example.spatialpaperplane cat files/selftest.json
 ```
 
 当系统将 Spatial 进程的调试广播挂起时，使用 Debug 专属服务启动同一套检查：
 
 ```bash
-pico-cli shell --device PB3310PGL7130014B -- am startservice \
+pico-cli shell --device "${PICO_DEVICE}" -- am startservice \
   -n com.example.spatialpaperplane/.quality.SelfTestService --es command run
 ```
 
-调试服务不改变游戏窗口，Release不包含该服务。当前候选60/60反馈、轨迹与握持专项通过，完整套件期望299项；本轮未宣称完整套件通过。专项覆盖气球稳定、原地补回、白色粒子关闭、爆破/穿环空间音、真实反弹奖励和瞄准辅助，输入为合成手部关节，使用真实SDK/房间。玩家存档保持。当前包为`artifacts/competition-demo/spatial-paperplane-trajectory-release-1.0.apk`；完整记录见验证报告。
+调试服务不改变游戏窗口，Release不包含该服务。当前候选94/94反馈、轨迹与握持专项通过，完整356项短回归也已通过。专项覆盖气球稳定、原地补回、白色粒子关闭、爆破/穿环空间音、真实反弹奖励和瞄准辅助，输入为合成手部关节，使用真实SDK/房间。玩家存档保持。当前包为`artifacts/competition-demo/spatial-paperplane-five-aircraft-release-1.0.apk`；完整记录见验证报告。
 
-当前专项候选的本地交付校验（APK、源码、60项反馈、轨迹与握持检查、独立构建、Release和审计）：
+当前专项候选的本地交付校验（APK、源码、94项反馈、轨迹与握持检查、独立构建、Release和审计）：
 
 ```bash
 python3 quality/selftest/validate_room_challenges.py --candidate ricochet \
   --debug artifacts/competition-demo/spatial-paperplane-feedback-debug-1.0.apk \
-  --release artifacts/competition-demo/spatial-paperplane-trajectory-release-1.0.apk
+  --release artifacts/competition-demo/spatial-paperplane-five-aircraft-release-1.0.apk
 ```
 
-该命令要求当前60项专项结果与Release验收，已经通过；`--static-only`仅校验构建材料。公开仓库只包含脱敏摘要，完整校验需要本地原始产物。
+该命令要求当前94项专项结果与Release验收，已经通过；`--static-only`仅校验构建材料。公开仓库只包含脱敏摘要，完整校验需要本地原始产物。
 
 上一版的证据校验只核对上一版 APK、源码、115 项回归及长稳；下面的历史命令不用于当前反弹候选：
 
@@ -94,12 +94,12 @@ python3 quality/selftest/validate_room_challenges.py \
 ```bash
 pico-cli shell am broadcast -a com.example.spatialpaperplane.SELFTEST \
   -n com.example.spatialpaperplane/.quality.SelfTestReceiver \
-  --es command soak --es profile mixed --ei seconds 1800 --device PB3310PGL7130014B
+  --es command soak --es profile mixed --ei seconds 1800 --device "${PICO_DEVICE}"
 pico-cli shell am broadcast -a com.example.spatialpaperplane.SELFTEST \
   -n com.example.spatialpaperplane/.quality.SelfTestReceiver \
-  --es command soak-status --device PB3310PGL7130014B
+  --es command soak-status --device "${PICO_DEVICE}"
 pico-cli shell run-as com.example.spatialpaperplane cat files/soak-status.json \
-  --device PB3310PGL7130014B
+  --device "${PICO_DEVICE}"
 ```
 
 见 [提交说明](quality/competition/SUBMISSION.md)、[自测证据](quality/selftest/REPORT.md) 与 [发布材料核验](quality/competition/PUBLISHING_REVIEW.md)。
@@ -125,3 +125,5 @@ pico-cli shell run-as com.example.spatialpaperplane cat files/soak-status.json \
 抓住飞机时显示前三秒的滑翔曲线，依据当前姿态和真实房间预测家具接触、耗能反弹、气球与穿环。静止时标注“参考”，甩手时采用近期实测速度；松手后隐藏，实际飞机仍按真实投掷速度自然飞行。握持点靠近机身中部，抑制微抖和过陡俯仰，平移仍即时跟手。预览使用真实GlideMotion积分和机头扫掠，按反弹段分色；三秒预览并非完整飞行距离承诺，反弹随机变化会使实际后续路径有差异。真实家具没有额外视觉标记；发生实际机头反弹后扎球额外6金币，穿环提升为10，同轮最高10，最终统一结算。
 
 握持贴合：闭合手指时，飞机接触点直接跟随当前拇指与食指中点，重新收紧不会继续沿用抓起瞬间的掌心偏移。开始松手后，最后的接触点随掌心保持，避免开指拉偏；真实速度拟合仍使用独立掌心参考，不把手指伸缩当作甩手加速度。
+
+五款飞机依次为经典、滑翔、喷气、飞翼、巡航；解锁门槛是0/40/120/240/400累计金币。新喷气式重做双喷口、双尾鳍与流线机身，飞翼按原创无尾轮廓参考图重新生成，巡航使用独立生成的结构。三款新模型分别为5820/5876/5872三角面，移除高级款的大块悬浮金色三角装饰。生成模型的实际边界决定机头碰撞位置，平移、抓持与真实释放逻辑保留。

@@ -1,21 +1,30 @@
 package com.example.spatialpaperplane.ecs.entities
 
+import android.content.Context
 import com.example.spatialpaperplane.data.PlaneType
 import com.pico.spatial.core.ecs.Entity
+import org.json.JSONObject
 
 /** AI Studio models are loaded once; respawns clone their real meshes and materials. */
 internal object GeneratedPlaneModels {
     private val templates = HashMap<PlaneType, Entity>()
+    private val noses = HashMap<PlaneType, Float>()
     private val groups = listOf("GeneratedBody", "PaperWingLeft", "PaperWingRight", "TailStabilizer", "TwinFinAirframe")
 
     private fun descendants(entity: Entity): List<Entity> =
         listOf(entity) + entity.getChildren().flatMap(::descendants)
 
-    suspend fun prepare() {
+    suspend fun prepare(context: Context) {
         if (templates.size == PlaneType.entries.size) return
         release()
         try {
             for (type in PlaneType.entries) {
+                val metadata = context.assets.open("models/${type.name.lowercase()}.json").bufferedReader().use {
+                    JSONObject(it.readText())
+                }
+                val nose = metadata.getJSONArray("normalizedBounds").getJSONArray(0).getDouble(2).toFloat()
+                require(nose.isFinite() && nose < 0f) { "Invalid model nose: $type" }
+                noses[type] = nose
                 val model = Entity.loadSuspend("asset://models/${type.name.lowercase()}.glb")
                 templates[type] = model
                 val nodes = descendants(model)
@@ -28,6 +37,8 @@ internal object GeneratedPlaneModels {
             throw error
         }
     }
+
+    fun nosePosition(type: PlaneType): Float = checkNotNull(noses[type]) { "Aircraft bounds must load before flight" }
 
     fun attachTo(plane: Entity, type: PlaneType) {
         val template = checkNotNull(templates[type]) { "Generated models must load before gameplay" }
@@ -46,5 +57,6 @@ internal object GeneratedPlaneModels {
     fun release() {
         templates.values.forEach { it.destroy() }
         templates.clear()
+        noses.clear()
     }
 }

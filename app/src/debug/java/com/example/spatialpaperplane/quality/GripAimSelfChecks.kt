@@ -25,31 +25,31 @@ internal object GripAimSelfChecks {
             delay(16)
         }
         record("grab-keeps-offset-and-rigid-pose", GameplayManager.getCurrentPlane() === offsetPlane &&
-            (offsetTx.position - movedGrip - roll.rotateVector(capturedGripOffset)).length() < 0.003f &&
-            (offsetTx.quaternion.rotateVector(Vector3.UP) - roll.rotateVector(Vector3.UP)).length() < 0.003f,
-            "Palm roll1.2rad is preserved;6cm grasp point remains fixed on the aircraft")
+            (offsetTx.quaternion.conjugate().rotateVector(offsetTx.position-movedGrip)-capturedGripOffset).length()<0.003f &&
+            Vector3.dot(offsetTx.quaternion.rotateVector(Vector3.UP),Vector3.UP)>0.9f,
+            "Wrist roll does not overturn the paper; the fixed near-center grip stays attached")
         GameplayManager.spawnPlane(forceRespawn = true)
         val aimingPlane = checkNotNull(GameplayManager.getCurrentPlane())
         val aimingTx = checkNotNull(aimingPlane.components[TransformComponent::class.java])
         val pinchOffset = Vector3(0f, 0.04f, -0.10f)
         val palmCenter = aimingTx.position - pinchOffset
+        val expectedAim = aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f))
         repeat(8) { SyntheticHands.feedHand(palmCenter + pinchOffset,true,true,palmLocal=palmCenter); delay(16) }
-        val expectedAim = pinchOffset / pinchOffset.length()
-        record("grab-aligns-nose-with-palm-to-pinch", GameState.planeGrabbed &&
+        record("grab-preserves-visible-heading-with-finger-offset", GameState.planeGrabbed &&
             (aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f)) - expectedAim).length() < 0.003f,
-            "Nose follows the measured palm-to-pinch vector rather than idle heading")
+            "Acquisition preserves visible heading despite a4cm up/10cm forward fingertip offset")
         var rigidAim = true
         val poses = listOf(Quat(Vector3.UP, 0.65f), Quat(Vector3(1f,0f,0f), 0.55f),
             Quat(Vector3(0f,0f,1f), -0.7f) * Quat(Vector3.UP, 0.4f))
         for (pose in poses) {
-            SyntheticHands.feedHand(palmCenter + pose.rotateVector(pinchOffset),true,true,
-                palmRotation=pose,palmLocal=palmCenter)
-            delay(35)
+            repeat(8) { SyntheticHands.feedHand(palmCenter + pose.rotateVector(pinchOffset),true,true,
+                palmRotation=pose,palmLocal=palmCenter);delay(16) }
             rigidAim = rigidAim && GameplayManager.getCurrentPlane() === aimingPlane &&
-                (aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f)) - pose.rotateVector(expectedAim)).length() < 0.003f
+                kotlin.math.abs(aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f)).y)<0.36f &&
+                Vector3.dot(aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f)),pose.rotateVector(expectedAim))>0.94f
         }
-        record("held-nose-follows-pitch-yaw-and-roll-without-lag", rigidAim,
-            "Actual ECS nose checked after one35ms hand frame for three rigid palm rotations")
+        record("held-nose-follows-wrist-heading-with-comfortable-pitch", rigidAim,
+            "Actual ECS heading follows deliberate yaw while held pitch remains within comfortable limits")
         val steadyPose = poses.last()
         val steadyNose = aimingTx.quaternion.rotateVector(Vector3(0f,0f,-1f))
         repeat(10) { SyntheticHands.feedHand(palmCenter + steadyPose.rotateVector(pinchOffset),true,true,

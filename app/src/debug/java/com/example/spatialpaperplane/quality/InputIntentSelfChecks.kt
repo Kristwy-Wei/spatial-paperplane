@@ -9,6 +9,7 @@ import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.tracking.hand.HandJoint
 import com.pico.spatial.tracking.hand.HandPose
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Twelve real-ECS input checks; neither head pose nor device tracking is injected. */
 internal object InputIntentSelfChecks {
@@ -41,9 +42,10 @@ internal object InputIntentSelfChecks {
                 GameplayManager.getCurrentPlane() === plane, "One open frame, even reread by ECS, cannot release")
             repeat(4) { SyntheticHands.feedHand(position,true,right);delay(16) }
             SyntheticHands.feedHand(position,false,right)
-            delay(65)
-            record("$right-confirmed-opening-releases-naturally", plane.components[PaperPlaneComponent::class.java]?.isBeingHeld == false &&
-                GameState.lastLaunchSpeed < 0.05f, "Two distinct opening frames release a stationary paper without launch boost")
+            withTimeoutOrNull(1000) { while(GameplayManager.getCurrentPlane()===plane)delay(5) }
+            record("$right-stationary-opening-returns-without-flight", GameplayManager.getCurrentPlane()!==plane &&
+                GameplayManager.getCurrentPlane()?.components?.get(PaperPlaneComponent::class.java)?.isBeingHeld==true &&
+                GameState.coins==before && GameState.lastLaunchSpeed==0f, "Clear stationary opening returns the aircraft without flight, impulse or reward")
         }
         GameplayManager.spawnPlane(forceRespawn = true)
         val plane = checkNotNull(GameplayManager.getCurrentPlane())

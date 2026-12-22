@@ -5,11 +5,13 @@ object CoinGrowth {
     private val milestones = listOf(40, 120, 240, 400, 600)
     fun level(earned: Int): Int = milestones.count { earned >= it }
     fun nextThreshold(earned: Int): Int? = milestones.firstOrNull { earned < it }
-    fun planeAtLevel(level: Int): PlaneType = PlaneType.entries[level.coerceIn(0, 2)]
+    fun planeAtLevel(level: Int): PlaneType = PlaneType.entries[level.coerceIn(0, PlaneType.entries.lastIndex)]
     fun threshold(type: PlaneType): Int = when (type) {
         PlaneType.CLASSIC -> 0
         PlaneType.GLIDER -> milestones[0]
         PlaneType.JET -> milestones[1]
+        PlaneType.FLYING_WING -> milestones[2]
+        PlaneType.CRUISER -> milestones[3]
     }
     fun add(earned: Int, reward: Int): Int =
         (earned.toLong().coerceAtLeast(0) + reward.toLong().coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()

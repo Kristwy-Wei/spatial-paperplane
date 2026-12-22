@@ -22,6 +22,9 @@ object GameState {
     val unlockedPlanes = mutableStateMapOf(PlaneType.CLASSIC to true)
     var lastFlightWasRecord by mutableStateOf(false)
     var lastUnlockMessage by mutableStateOf("")
+    var unlockRevision by mutableIntStateOf(0)
+    var lastUnlockedPlane by mutableStateOf<PlaneType?>(null)
+    var unlockShowcaseActive by mutableStateOf(false)
     var lastGrowthMessage by mutableStateOf("")
     var lastLaunchSpeed by mutableStateOf(0f)
     var challengeIndex by mutableIntStateOf(0)
@@ -181,11 +184,15 @@ object GameState {
         return "再赚 ${next - lifetimeCoins} 金币$change"
     }
 
-    private fun applyCoinGrowth() {
+    private fun applyCoinGrowth(announce: Boolean = false) {
         val level = CoinGrowth.level(lifetimeCoins)
         val gained = PlaneType.entries.filter { !isUnlocked(it) && lifetimeCoins >= CoinGrowth.threshold(it) }
         gained.forEach { unlockedPlanes[it] = true }
         if (gained.isNotEmpty()) currentPlane = gained.maxBy { it.ordinal }
+        if (announce && gained.isNotEmpty()) {
+            lastUnlockedPlane = currentPlane
+            unlockRevision++
+        }
         lastUnlockMessage = gained.joinToString("、") { it.displayName }
         Upgrade.entries.forEach { upgrades[it] = maxOf(levelOf(it), level.coerceAtMost(it.maxLevel)) }
     }
@@ -193,6 +200,7 @@ object GameState {
     fun challengeTarget(): Float? = FlightGoals.target(challengeIndex)
 
     fun objectiveText(): String {
+        if (unlockShowcaseActive) return "解锁 · ${lastUnlockedPlane?.displayName.orEmpty()}"
         if (currentFlightProgress > 0f && currentBalloonsPopped > 0 && lastRewardCoins == 0)
             return "🎈 ${currentBalloonsPopped} 个 · ${currentBalloonScore} 分 · 继续扎破加分"
         if (!firstThrowDone) return "先成功投掷一次"
@@ -241,7 +249,7 @@ object GameState {
             .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         coins = CoinGrowth.add(coins, earned)
         lifetimeCoins = CoinGrowth.add(lifetimeCoins, earned)
-        applyCoinGrowth()
+        applyCoinGrowth(announce = true)
         lastGrowthMessage = when {
             lastUnlockMessage.isNotEmpty() -> "自动进化为$lastUnlockMessage"
             CoinGrowth.level(lifetimeCoins) > oldGrowthLevel -> "飞行能力升级 · Lv.${CoinGrowth.level(lifetimeCoins)}"

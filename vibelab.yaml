@@ -1,5 +1,5 @@
 app:
-  id: "7721757820357492778"
+  id: '7721757820357492778'
   name: 纸飞机 · 空间飞行
   slogan: 用熟悉的动作，在自己的真实房间里玩
   description: '把纸飞机带回现实，让你熟悉的抓取和投掷动作成为游戏。
@@ -21,19 +21,21 @@ app:
 
     游戏在已标定的真实房间内飞行，本机保存金币和解锁进度，不需要游戏账号。请在有足够空间的房间使用，投掷时保持原地，留意现实中的人和家具。'
   tags:
-    - 休闲益智
+  - 休闲益智
   category: game
   icon: assets/icon.jpg
   landscape: assets/landscape.jpg
   detail_images:
-    - assets/detail-1.jpg
-    - assets/detail-2.jpg
-    - assets/detail-3.jpg
-    - assets/detail-4.jpg
+  - assets/detail-1.jpg
+  - assets/detail-2.jpg
+  - assets/detail-3.jpg
+  - assets/detail-4.jpg
   videos: []
 version:
   name: V1.0.0
-  notes: 首个商店版本：加入真实房间中的纯手势抓取、瞄准路线与自然投掷；提供经典纸飞机、滑翔机、喷气式、飞翼式和巡航式五款模型，随累计金币解锁并提升飞行能力；整合机头反弹、暖色气球、金环、连击奖励、空间音效和解锁动画；统一透明 HUD、原位展开的更多与玩法说明，保留本机存档和房间数据恢复。 加强中低速自然滑翔，单轮上限20秒；真实扎球后短暂减速，移除默认粒子白片并改用有数量上限的彩色碰撞碎片。
+  notes: 首个商店版本：加入真实房间中的纯手势抓取、瞄准路线与自然投掷；提供经典纸飞机、滑翔机、喷气式、飞翼式和巡航式五款模型，随累计金币解锁并提升飞行能力；整合机头反弹、暖色气球、金环、连击奖励、空间音效和解锁动画；统一透明
+    HUD、原位展开的更多与玩法说明，保留本机存档和房间数据恢复。 加强中低速自然滑翔，单轮上限20秒；真实扎球后短暂减速，移除默认粒子白片并改用有数量上限的彩色碰撞碎片。
+    修复商店打包校验：统一为启用真实房间扫描的默认 Release，兼容平台 assembleRelease 和 lintVitalRelease 的固定构建入口。
 build:
   repo_url: https://github.com/Kristwy-Wei/spatial-paperplane
   repo_visibility: public
@@ -41,6 +43,6 @@ build:
   ai_tool: Trae CLI
   ai_model: GPT-6
   features:
-    - hand_tracking
-    - mixed_reality
+  - hand_tracking
+  - mixed_reality
   teammates: []

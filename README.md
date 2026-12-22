@@ -4,13 +4,13 @@
 
 ## 构建
 
-使用 JDK 17、Android SDK 和仓库中的 Gradle 8.13 Wrapper。PICO Spatial SDK BOM 固定为 6.2.8，依赖来自已声明的公开 Maven 仓库，无需 Node 或 Spatial Editor。
+使用 JDK 17、Android SDK 和仓库中的 Gradle 8.13 Wrapper。工程只有一个启用真实房间扫描的默认变体，支持 VibeLab 的固定入口 `assembleRelease -x lintVitalRelease`。PICO Spatial SDK BOM 固定为 6.2.8，依赖来自已声明的公开 Maven 仓库，无需 Node 或 Spatial Editor。
 
 ```sh
-./gradlew :app:assembleInternalScanRelease --no-daemon
+./gradlew :app:assembleRelease --no-daemon
 ```
 
-产物：`app/build/outputs/apk/internalScan/release/app-internalScan-release.apk`。包名 `com.example.spatialpaperplane`，首个商店版本 `V1.0.0`。`local.properties` 的 SDK 路径、发布图片及 `.vibelab/` 状态仅用于本地，不进入 Git。
+产物：`app/build/outputs/apk/release/app-release.apk`。包名 `com.example.spatialpaperplane`，首个商店版本 `V1.0.0`。`local.properties` 的 SDK 路径、发布图片及 `.vibelab/` 状态仅用于本地，不进入 Git。
 
 ## 游戏
 
@@ -18,7 +18,7 @@
 
 ## 验证范围
 
-此发布源沿用已验证的统一面板与当前玩法。普通 Release 的原位更多、玩法说明、五机型选择、重启和当前进度保持已通过，十状态界面设计审阅通过。发布包另以空 Gradle/Maven 缓存和无 Node/Editor 的环境构建成功，版本号与最终 APK Manifest 一致。
+此发布源沿用已验证的统一面板与当前玩法。普通 Release 的原位更多、玩法说明、五机型选择、重启和当前进度保持已通过，十状态界面设计审阅通过。发布包使用 VibeLab 的 `assembleRelease -x lintVitalRelease` 入口，以空 Gradle/Maven 缓存和无 Node/Editor 的环境构建成功，版本号与最终 APK Manifest 一致。
 
 当前滑翔与扎球反馈专项49/49通过，采用指定真机、真实SDK与标定房间，测试结束时的完整存档比对通过。加强中低速升力和下沉阻力，单轮最多20秒；真实扎球后有0.55秒减速反馈；尾迹和家具碰撞均不实例化默认粒子精灵，碰撞使用32–64个无碰撞体彩色碎片。前一玩法候选的35项抓取、模型接触与穿环检查通过。较早完整回归为 362/368，六项房间路线检查未找到满足真实空间条件的路线；本次没有重跑完整玩法回归或 30 分钟长稳。真实手感、完整 MR 可读性和空间听感仍需真人判断。
 

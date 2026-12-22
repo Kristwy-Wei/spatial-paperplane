@@ -1,18 +1,27 @@
 {
-  "scope": "glide-and-balloon-feedback",
+  "scope": "single-release-build-compatibility",
   "passed": true,
+  "versionName": "V1.0.0",
+  "sdkBom": "6.2.8",
+  "releaseSha256": "84190e6a93bc5591b16833bb893f3be8f9d8af24a05fb254e15e6fafa5daa4f8",
+  "cloudCommandReproducedLocally": {
+    "command": "assembleRelease -x lintVitalRelease",
+    "passed": true,
+    "emptyGradleAndMavenCaches": true,
+    "nodeAndEditorUnavailable": true,
+    "elapsedSeconds": 168.1
+  },
   "nativeChecks": {
     "passed": 49,
     "total": 49,
-    "input": "Synthetic hand fixtures; real SDK and calibrated-room balloon contacts; separate mathematical free-flight references"
+    "scope": "glide-and-balloon-feedback",
+    "input": "Synthetic hand fixtures; real SDK and calibrated-room balloon contacts"
   },
-  "versionName": "V1.0.0",
-  "sdkBom": "6.2.8",
-  "releaseSha256": "fd78c0a15b985ed718c8bc655f0acf8b19723f139266a1706d3a2c524a927d72",
   "currentProgressEqualAtCompletion": true,
   "ordinaryReleaseInstalledAndLaunched": true,
-  "runtimeAuditErrors": 0,
   "currentFatalMatches": 0,
+  "roomScanPermissionsAndExperimentalMetadataPreserved": true,
+  "debugHarnessAbsentFromRelease": true,
   "fullRegression": {
     "expectedCurrent": 373,
     "rerun": false,
@@ -22,15 +31,5 @@
   },
   "longSoak": "Deferred by user",
   "humanPerceptionVerified": false,
-  "formalVibeLabSubmissionPerformed": false,
-  "scopedTestReleaseSha256": "8a4c0e467cbe3db9422d1be131359b306c841fb86915e9d51eb735910f65d549",
-  "independentPublicationBuild": {
-    "passed": true,
-    "applicationInputsIdentical": true,
-    "bytecodeIdenticalToScopedRelease": false,
-    "differences": "HUD methods compiled differently; independent release installed and launched",
-    "apkSha256": "fd78c0a15b985ed718c8bc655f0acf8b19723f139266a1706d3a2c524a927d72",
-    "currentFatalMatches": 0
-  },
-  "draftAllocated": true
+  "cloudRebuildVerified": false
 }

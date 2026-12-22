@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="com.picovr.permission.HAND_TRACKING" />
     <uses-permission android:name="com.picovr.permission.SPATIAL_DATA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <queries>
         <package android:name="com.pvr.roomcapture" />
@@ -20,6 +22,7 @@
         android:theme="@style/Theme.SpatialPaperPlane">
 
         <meta-data android:name="pico.spatial.isspatial" android:value="1" />
+        <meta-data android:name="pico.spatial.use_experimental_api" android:value="1" />
         <meta-data android:name="handtracking" android:value="1" />
         <meta-data android:name="enable_vst" android:value="1" />
         <meta-data android:name="pico.spatial.sdk_version_string" android:value="6.2.8" />

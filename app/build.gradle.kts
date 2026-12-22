@@ -14,19 +14,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "V1.0.0"
+        buildConfigField("boolean", "ROOM_SCAN_ENABLED", "true")
         ndk { abiFilters.add("arm64-v8a") }
-    }
-
-    flavorDimensions += "scanAccess"
-    productFlavors {
-        create("standard") {
-            dimension = "scanAccess"
-            buildConfigField("boolean", "ROOM_SCAN_ENABLED", "false")
-        }
-        create("internalScan") {
-            dimension = "scanAccess"
-            buildConfigField("boolean", "ROOM_SCAN_ENABLED", "true")
-        }
     }
 
     androidResources { noCompress += listOf("bundle", "usdz", "glb", "ktx") }
@@ -65,8 +54,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.appcompat)
-    "internalScanImplementation"(libs.spatial.ml.securemr)
-    "internalScanImplementation"(libs.spatial.ml.readback)
+    implementation(libs.spatial.ml.securemr)
+    implementation(libs.spatial.ml.readback)
 }
 
 configurations.all {

@@ -1,44 +1,35 @@
 {
   "date": "2026-12-22",
   "sdkBom": "6.2.8",
-  "scope": "Moving relaxed-pinch contact and coherent warm gold-ring appearance",
-  "scopedChecks": {
+  "scope": "Unified main HUD, inline More, help and room-preparation panels",
+  "uiValidation": {
+    "previewStates": 10,
+    "previewInteractionsPassed": true,
+    "independentAuthored2DReview": "PASS",
+    "inlineMore": true,
+    "helpReturn": true,
+    "fiveAircraftSelectors": 5,
+    "originalSelectionRestored": true,
+    "nativeProgressPreserved": true,
+    "restart": true,
+    "runtimeOwners": 5,
+    "runtimeAuditErrors": 0
+  },
+  "independentSourceInputs": 114,
+  "runtimeEntriesCompared": {
+    "debug": 410,
+    "release": 406
+  },
+  "releaseHash": "3546e7fc45e45ca66a25c4ae6ae33267448d8d072171f4f4096772f4e599e55c",
+  "previousGameplayChecks": {
     "passed": 35,
     "total": 35,
-    "groups": [
-      "hand grip and deliberate release",
-      "five native aircraft contacts under relaxed pinch and rapid movement",
-      "ring geometry, real passage, audio and one-time reward"
-    ]
+    "rerunForCurrentUICandidate": false,
+    "scope": "Previous grip/ring candidate; gameplay code unchanged"
   },
-  "previousRingAppearanceScope": {
-    "passed": 106,
-    "total": 106,
-    "beforeRelaxedPinchCorrection": true
-  },
-  "fullShortChecks": {
-    "executedForCurrentCandidate": false,
-    "previousCandidatePassed": 362,
-    "previousCandidateTotal": 368,
-    "gap": "Six connected-route checks without a qualifying corridor in the earlier room pose"
-  },
-  "broaderAttempt": {
-    "passed": 75,
-    "executed": 80,
-    "complete": false,
-    "gap": "Four furniture bank-shot checks had no measured suitable target; old throw fixture aborted. Measured release fixture corrected and affected35 checks rerun."
-  },
-  "independentSourceInputs": 112,
-  "runtimeEntriesCompared": {
-    "debug": 409,
-    "release": 405
-  },
-  "releaseHash": "a949215b5326a63fa18db38654f3ae97a08dc8fde51762b8df80a639fb95a2b9",
-  "releaseMenusAndRestartPassed": true,
-  "playerProgressPreserved": true,
-  "runtimeOwners": 5,
-  "runtimeAuditErrors": 0,
-  "humanDynamicHandFollowing": "not certified by synthetic input",
+  "nativeRoomPreparationAppearance": "Preview/source verified; real room data not modified",
+  "nativeMRReadability": "Current captures include foreground aircraft occlusion; complete readability not certified",
+  "humanInputComfort": "not certified",
   "appFps": "unavailable",
   "longSoak": "deferred",
   "formalSubmissionPerformed": false

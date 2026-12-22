@@ -1,3 +1,5 @@
+当前界面已统一：主HUD、原位展开的更多、玩法说明、房间准备／等待／恢复共用薄荷绿、香槟金、象牙白和深灰半透明的飞行仪表样式；保持单一跟头Attachment。十状态[可交互预览](quality/competition/pitch/hud-preview.html)、[界面概览](quality/competition/pitch/unified-panel-overview.png)与[样式映射](quality/competition/pitch/panel-style.md)。原生更多、帮助、五机型切换、重启与进度保留已验证，当前[UI门禁](quality/selftest/unified-panels-final/gate.json)。
+
 # Spatial Paper Plane · 纸飞机空间飞行
 
 当前版本将金环统一为香槟金薄框与暖象牙白内沿，使用真实MR光照，待机尺寸固定；穿环后显示一圈细光波与36枚暖金折纸碎片，并保留空间音效。继续修正新机型前后轴向；抓取保留原有机头朝向，必须明显张手并有实际甩手运动才放飞，短暂开指、放松捏合和原地转腕不会误发射。新飞机真正解锁时会浮起、展开并旋转展示，配合金色碎光与空间提示音；抓住飞机立即收起展示。继续保留抓取前气球整组闪现的修复，保留气球在真实房间中的位置并原地补回。默认白色粒子尾迹已隐藏，改用实际飞行路径的细线；爆破和穿环空间音更清楚。抓住飞机时显示前三秒的滑翔曲线，依据当前姿态和真实房间预测家具接触、耗能反弹、气球与穿环。静止时标注“参考”，甩手时采用近期实测速度；松手后隐藏，实际飞机仍按真实投掷速度自然飞行。握持点来自每款实际模型的机身下表面，计入模型缩放后贴到拇指和食指中点；转腕完整跟随俯仰、侧倾与方向，平移即时跟手。家具上不再显示标记、箭头或文字，真实反弹仍可触发连击和奖励。工程结果见[验证报告](quality/selftest/REPORT.md)，本轮不做30分钟长稳。
@@ -69,7 +71,7 @@ pico-cli shell --device PB3310PGL7130014B -- am startservice \
   -n com.example.spatialpaperplane/.quality.SelfTestService --es command run
 ```
 
-调试服务不改变游戏窗口，Release不包含该服务。当前合并版35/35握持、释放和金环直接检查通过；金环阶段的106项及此前362/368完整短回归保留为历史证据，不能覆盖本版全部功能。当前房间的家具／路线夹具缺口见验证报告。专项覆盖气球稳定、原地补回、白色粒子关闭、爆破/穿环空间音、真实反弹奖励和瞄准辅助，输入为合成手部关节，使用真实SDK/房间。玩家存档保持。当前包为`artifacts/competition-demo/spatial-paperplane-five-aircraft-release-1.0.apk`；完整记录见验证报告。
+调试服务不改变游戏窗口，Release不包含该服务。前一游戏候选35/35握持、释放和金环直接检查通过；金环阶段的106项及此前362/368完整短回归保留为历史证据，不能覆盖本版全部功能。当前房间的家具／路线夹具缺口见验证报告。专项覆盖气球稳定、原地补回、白色粒子关闭、爆破/穿环空间音、真实反弹奖励和瞄准辅助，输入为合成手部关节，使用真实SDK/房间。玩家存档保持。当前包为`artifacts/competition-demo/spatial-paperplane-five-aircraft-release-1.0.apk`；完整记录见验证报告。
 
 当前专项候选的本地交付校验（APK、源码、35项直接握持与金环检查、独立构建、Release和审计）：
 
@@ -79,7 +81,7 @@ python3 quality/selftest/validate_room_challenges.py --candidate ricochet \
   --release artifacts/competition-demo/spatial-paperplane-five-aircraft-release-1.0.apk
 ```
 
-该命令要求当前35项专项结果与Release验收，已经通过；`--static-only`仅校验构建材料。公开仓库只包含脱敏摘要，完整校验需要本地原始产物。
+该命令要求前一游戏候选35项专项结果与Release验收，已经通过；`--static-only`仅校验构建材料。公开仓库只包含脱敏摘要，完整校验需要本地原始产物。
 
 上一版的证据校验只核对上一版 APK、源码、115 项回归及长稳；下面的历史命令不用于当前反弹候选：
 

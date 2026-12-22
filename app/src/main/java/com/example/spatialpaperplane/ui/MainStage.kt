@@ -14,6 +14,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -22,11 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.spatialpaperplane.data.*
+import com.example.spatialpaperplane.R
 import com.example.spatialpaperplane.ecs.systems.*
 import com.example.spatialpaperplane.manager.MeshScanManager
 import com.example.spatialpaperplane.platform.RoomCalibrationLauncher
@@ -37,7 +40,9 @@ import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.tracking.DataProvider
 import com.pico.spatial.tracking.hand.HandTrackingProvider
 import com.pico.spatial.tracking.hmd.HMDTrackingProvider
-import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.IconButton
+import com.pico.spatial.ui.design.IconButtonDefaults
+import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.content.setAccessibilityActions
@@ -189,7 +194,7 @@ fun MainStage() {
 }
 
 // ---------------------------------------------------------------------------
-// HUD + Shop + Guide Panels
+// One HUD with inline controls, help and room preparation.
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -232,26 +237,27 @@ private fun HudPanel() {
     Column(
         modifier = Modifier
             .then(if (GameState.showHelp || !GameState.roomCalibrationConfirmed)
-                Modifier.background(Color(0xDC111B22), RoundedCornerShape(12.dp)) else Modifier)
-            .padding(12.dp).width(if (GameState.showHelp || !GameState.roomCalibrationConfirmed) 260.dp else 300.dp),
+                Modifier.background(FlightPanelStyle.Surface, FlightPanelStyle.PanelShape) else Modifier)
+            .width(324.dp).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when {
             !GameState.roomCalibrationConfirmed -> {
-                Text("准备房间", fontSize = 18.sp, color = Color.White)
-                Text(GameState.roomReadStatus, fontSize = 14.sp, color = Color.White)
+                PanelHeading("准备房间", "PAPER / ROOM")
+                Text(GameState.roomReadStatus, fontSize = 14.sp, color = FlightPanelStyle.Dim)
                 RoomPreparationControls()
             }
             GameState.showHelp -> {
-                Text("轻捏 → 前甩 → 松手", fontSize = 18.sp, color = Color.White)
-                Text("捏住飞机，在身前向前甩手并松开；轻甩近、用力甩远。",fontSize=15.sp,color=Color.White)
-                Text("机头扎破气球赚分，穿过金环加奖励，借家具反弹继续飞。",fontSize=15.sp,color=Color.White)
-                Text("金币累计自动进化飞机；飞回来可捏住再投，拿着移动不计分。",fontSize=14.sp,color=Color.White)
-                Button(onClick = { GameState.showHelp = false }) { Text("回到游戏") }
+                PanelHeading("轻捏 → 前甩 → 松手", "PAPER / GUIDE")
+                GuideStep("01", "投掷", "捏住机身，向前甩手再松开。轻甩近，用力甩远。")
+                GuideStep("02", "挑战", "机头扎气球、穿金环；借家具反弹继续飞。")
+                GuideStep("03", "进化与接力", "累计金币自动进化。飞回手边可接住再投，拿着移动不计分。")
+                PanelAction("回到游戏", modifier = Modifier.fillMaxWidth(), primary = true,
+                    onClick = { GameState.showHelp = false })
             }
             else -> {
-                val ink = Color(0xFFB4F6DF)
-                val dim = Color(0xBB92CEBE)
+                val ink = FlightPanelStyle.Mint
+                val dim = FlightPanelStyle.Dim
                 val showCurrent = GameState.planeGrabbed || (GameState.currentFlightProgress > 0f && GameState.lastRewardCoins == 0)
                 val distance = if (showCurrent || GameState.currentDistance > 0f) GameState.currentDistance else GameState.lastFlightDistance
                 val score = if (showCurrent || GameState.currentBalloonScore > 0) GameState.currentBalloonScore else GameState.lastBalloonScore
@@ -259,7 +265,7 @@ private fun HudPanel() {
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("PAPER  /  ${GameState.currentPlane.name}", fontSize = 11.sp, color = dim,
                         fontFamily = FontFamily.Monospace)
-                    Text("● ${GameState.coins}", fontSize = 13.sp, color = Color(0xFFFFD778),
+                    Text("● ${GameState.coins}", fontSize = 13.sp, color = FlightPanelStyle.Gold,
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.graphicsLayer {
                             val pulse = kotlin.math.sin(reward.value * Math.PI).toFloat() * 0.13f
@@ -271,7 +277,7 @@ private fun HudPanel() {
                     drawLine(ink.copy(alpha=0.7f),Offset(0f,y),Offset(mid-22.dp.toPx(),y),1.dp.toPx())
                     drawLine(ink.copy(alpha=0.7f),Offset(mid+22.dp.toPx(),y),Offset(size.width,y),1.dp.toPx())
                     if(GameState.planeGrabbed) {
-                        val aimColor=if(GameState.aimHint.contains("气球") || GameState.aimHint.contains("金环"))Color(0xFFFFD778) else ink
+                        val aimColor=if(GameState.aimHint.contains("气球") || GameState.aimHint.contains("金环"))FlightPanelStyle.Gold else ink
                         drawLine(aimColor,Offset(mid-12.dp.toPx(),y+5.dp.toPx()),Offset(mid-4.dp.toPx(),y-4.dp.toPx()),1.5.dp.toPx())
                         drawLine(aimColor,Offset(mid-4.dp.toPx(),y-4.dp.toPx()),Offset(mid+4.dp.toPx(),y-4.dp.toPx()),1.5.dp.toPx())
                         drawLine(aimColor,Offset(mid+4.dp.toPx(),y-4.dp.toPx()),Offset(mid+12.dp.toPx(),y+5.dp.toPx()),1.5.dp.toPx())
@@ -294,7 +300,7 @@ private fun HudPanel() {
                     }
                     Column(horizontalAlignment=androidx.compose.ui.Alignment.End) {
                         Text("气球 / SCORE",fontSize=10.sp,color=dim,fontFamily=FontFamily.Monospace)
-                        Text("%03d".format(score),fontSize=25.sp,color=Color(0xFFFFD778),fontFamily=FontFamily.Monospace,
+                        Text("%03d".format(score),fontSize=25.sp,color=FlightPanelStyle.Gold,fontFamily=FontFamily.Monospace,
                             modifier=Modifier.graphicsLayer { scaleX=1f+comboPulse.value*0.08f;scaleY=1f+comboPulse.value*0.08f })
                     }
                 }
@@ -313,8 +319,11 @@ private fun HudPanel() {
                         GameState.routeTargetCount>=3 -> "沿气球串线投掷"
                         else -> "靠近 · 轻捏"
                     }
+                    val rewardCue=GameState.roomReady && !GameState.planeGrabbed && !GameState.catchCueActive &&
+                        (GameState.airRingCleared || bankPulse.value>0f || comboPulse.value>0f ||
+                            (reward.value<1f && GameState.lastRewardCoins>0))
                     Text(if(com.example.spatialpaperplane.BuildConfig.DEBUG && HandState.testInput) "自测中" else cue,
-                        fontSize=13.sp,color=if(GameState.airRingCleared)Color(0xFFFFEAA2) else ink,
+                        fontSize=13.sp,color=if(rewardCue)FlightPanelStyle.Gold else ink,
                         fontFamily=FontFamily.Monospace,
                         modifier=Modifier.graphicsLayer {
                             scaleX=1f+if(GameState.airRingCleared)comboPulse.value*0.12f else 0f
@@ -322,33 +331,40 @@ private fun HudPanel() {
                         })
                     if (!GameState.airRingCleared && GameState.ringDirection.isNotEmpty()) {
                         val arrow=when(GameState.ringDirection) { "左侧"->"←";"右侧"->"→";"身后"->"↶";else->"↑" }
-                        Text("$arrow 金环",fontSize=12.sp,color=Color(0xDDFFD778))
+                        Text("$arrow 金环",fontSize=12.sp,color=FlightPanelStyle.Gold)
                     }
-                    Text("⋯",fontSize=24.sp,color=if(GameState.planeGrabbed)dim.copy(alpha=0.3f) else ink,
-                        modifier=Modifier.clickable(enabled=!GameState.planeGrabbed) { more=!more }
-                            .semantics { contentDescription="更多" })
+                    IconButton(onClick={more=!more},enabled=!GameState.planeGrabbed,
+                        size=IconButtonDefaults.Small,shape=FlightPanelStyle.ActionShape,
+                        colors=IconButtonDefaults.iconButtonColors(Color.Transparent,ink),
+                        modifier=Modifier.semantics {contentDescription="更多"}) {
+                        Icon(painterResource(R.drawable.ic_more),null,Modifier.size(18.dp))
+                    }
                 }
                 if (more) {
-                    Column(Modifier.fillMaxWidth().background(Color(0xD9111B22),RoundedCornerShape(10.dp)).padding(10.dp),
+                    Column(Modifier.fillMaxWidth().background(FlightPanelStyle.Surface,FlightPanelStyle.PanelShape).padding(12.dp),
                         verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text("飞机切换",fontSize=12.sp,color=dim)
+                        PanelHeading("飞行设置", "PAPER / CONTROLS")
+                        Text("飞机切换",fontSize=11.sp,color=dim,fontFamily=FontFamily.Monospace)
                         PlaneType.entries.chunked(3).forEach { aircraft ->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             aircraft.forEach { type ->
-                                Button(onClick={GameplayManager.switchPlane(type)},modifier=Modifier.weight(1f)
-                                    .semantics {contentDescription=type.displayName},
-                                    enabled=GameState.isUnlocked(type) && !GameState.planeGrabbed) {
-                                    Text((if(GameState.currentPlane==type)"✓ " else "")+type.shortName,fontSize=13.sp)
-                                }
+                                PanelAction((if(GameState.currentPlane==type)"✓ " else "")+type.shortName,
+                                    modifier=Modifier.weight(1f).semantics {
+                                        contentDescription=type.displayName;selected=GameState.currentPlane==type
+                                    },selected=GameState.currentPlane==type,
+                                    enabled=GameState.isUnlocked(type) && !GameState.planeGrabbed,
+                                    onClick={GameplayManager.switchPlane(type)})
                             }
+                            if(aircraft.size<3)Spacer(Modifier.weight(1f))
                         }
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Button(onClick={more=false;GameState.showHelp=true},modifier=Modifier.weight(1f)) {Text("玩法说明",fontSize=13.sp)}
-                            Button(onClick={GameplayManager.spawnPlane(forceRespawn=true);more=false},modifier=Modifier.weight(1f),
-                                enabled=GameState.meshCount>0) {Text("重新放置",fontSize=13.sp)}
+                            PanelAction("玩法说明",modifier=Modifier.weight(1f),
+                                onClick={more=false;GameState.showHelp=true})
+                            PanelAction("重新放置",modifier=Modifier.weight(1f),enabled=GameState.meshCount>0,
+                                onClick={GameplayManager.spawnPlane(forceRespawn=true);more=false})
                         }
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=if(GameState.roomReady)Arrangement.End else Arrangement.SpaceBetween) {
                             if (!GameState.roomReady) {
                             Text("房间标定",fontSize=12.sp,color=dim,modifier=Modifier.clickable(enabled=!GameState.roomCalibrationPending) {
                                 more=false;RoomCalibrationLauncher.open(context)
@@ -368,18 +384,18 @@ private fun HudPanel() {
 private fun RoomPreparationControls() {
     val context = LocalContext.current
     if (GameState.roomCalibrationError.isNotEmpty()) {
-        Text(GameState.roomCalibrationError, fontSize = 12.sp, color = Color(0xFFFFC107))
+        Text(GameState.roomCalibrationError, fontSize = 14.sp, color = FlightPanelStyle.Error)
     }
-    Button(
+    PanelAction("系统房间标定",
         onClick = { RoomCalibrationLauncher.open(context) },
         enabled = !GameState.roomCalibrationPending,
-        modifier = Modifier.semantics { contentDescription = "打开系统房间标定" },
-    ) { Text("系统房间标定") }
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "打开系统房间标定" },
+    )
     if (!GameState.roomCalibrationConfirmed) {
-        Button(
+        PanelAction("本房间已完成系统标定",primary=true,
             onClick = { GameState.confirmRoomCalibration() },
             enabled = !GameState.roomCalibrationPending && GameState.roomCalibrationReturns > 0,
-            modifier = Modifier.semantics { contentDescription = "确认本房间已完成系统标定" },
-        ) { Text("本房间已完成系统标定") }
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "确认本房间已完成系统标定" },
+        )
     }
 }

@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "states": 10,
+  "sharedOuterWidth": 324,
+  "inlineMoreToggle": true,
+  "fiveAircraftSelection": true,
+  "disabledRoomActions": 2,
+  "overflow": false,
+  "browserErrors": []
+}

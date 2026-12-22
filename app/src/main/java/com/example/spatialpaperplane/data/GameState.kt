@@ -73,6 +73,7 @@ object GameState {
     var handLabel by mutableStateOf("未检测到手")
     var pinching by mutableStateOf(false)
     var planeGrabbed by mutableStateOf(false)
+    var aimHint by mutableStateOf("")
     var firstThrowDone by mutableStateOf(false)
         private set
 

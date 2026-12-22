@@ -16,8 +16,15 @@ internal object RouteSelfChecks {
         BalloonChallenge.enabledInSelfTest=true
         try {
             GameplayManager.spawnPlane(forceRespawn=true)
-            LandingChallenge.nextTarget();LandingChallenge.prepare(force=true)
-            val prepared=BalloonChallenge.prepare(force=true)
+            // Choose a measured route from the current room and head location; the
+            // next bearing alone may intentionally produce a bank-shot-only ring.
+            var prepared=false
+            for (attempt in 0 until 12) {
+                LandingChallenge.nextTarget()
+                if (!LandingChallenge.prepare(force=true)) continue
+                BalloonChallenge.prepare(force=true)
+                if (BalloonChallenge.routeOrigins().size>=3) {prepared=true;break}
+            }
             val points=BalloonChallenge.routeOrigins()
             val goal=checkNotNull(LandingChallenge.airPosition)
             record("route-links-at-least-three-balloons-to-gold-ring",prepared && points.size in 3..7,
@@ -34,6 +41,11 @@ internal object RouteSelfChecks {
                 "Route guide arrows are visual; launch and aerodynamic forces remain unchanged")
             record("route-hud-count-matches-rendered-targets",GameState.routeTargetCount==points.size && GameState.currentRoutePops==0,
                 "One flight owns the measured route count")
+            if (!prepared) {
+                record("native-flight-pops-connected-balloon-route",false,"No measured three-balloon route found in this room")
+                record("new-flight-clears-route-progress",false,"No route available for the fixture")
+                return
+            }
             val plane=checkNotNull(GameplayManager.getCurrentPlane());val tx=checkNotNull(plane.components[TransformComponent::class.java])
             val comp=checkNotNull(plane.components[PaperPlaneComponent::class.java])
             val direction=(points.last()-points.first())/(points.last()-points.first()).length()

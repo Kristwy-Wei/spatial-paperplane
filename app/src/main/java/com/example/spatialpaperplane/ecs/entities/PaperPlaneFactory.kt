@@ -29,6 +29,7 @@ import com.pico.spatial.core.ecs.particle.ParticleBlendingMode
 import com.pico.spatial.core.ecs.particle.ParticleColorGradient
 import com.pico.spatial.core.ecs.particle.ParticleColorGradientMode
 import com.pico.spatial.core.ecs.particle.ParticleColorType
+import com.pico.spatial.core.ecs.particle.ParticleColorMode
 import com.pico.spatial.core.ecs.particle.ParticleEmissionLocation
 import com.pico.spatial.core.ecs.particle.ParticleEmissionSpace
 import com.pico.spatial.core.ecs.particle.ParticleEmitterShape
@@ -157,12 +158,18 @@ object PaperPlaneFactory {
 
     /**
      * Point-emitter trail particle attached to the plane origin (slightly offset
-     * backward so it trails the tail). Additive blend + white→transparent gradient
-     * = soft smoke-puff look during flight. Starts non-emitting — GameplayManager
+     * backward so it trails the tail). Explicit alpha/color and main-only simulation
+     * prevent Loader defaults from producing opaque white discs. Starts non-emitting — GameplayManager
      * toggles it on release.
      */
     private fun buildTrailParticle(type: PlaneType, tier: Int): ParticleComponent {
         val pc = ParticleComponent()
+        pc.isMainSimulationEnabled = true
+        pc.isSubSimulationEnabled = false
+        // Loader's default particle sprite can remain as a white disc. The
+        // visible trail is drawn from real flight positions by FlightPathFx.
+        pc.mainSimulation.isVisible = false
+        pc.mainSimulation.material.colorMode = ParticleColorMode.MULTIPLY
         pc.maxParticleCount = 200
         pc.isLoop = true
         pc.isEmitting = false   // off while held; turned on by release
@@ -177,7 +184,7 @@ object PaperPlaneFactory {
             ParticleEmissionLocation.VOLUME,
             0f, 0f
         )
-        pc.blendingMode = ParticleBlendingMode.ADDITIVE
+        pc.blendingMode = ParticleBlendingMode.ALPHA
         pc.isColorGradientEnabled = true
         pc.colorGradient = ParticleColorGradient(
             if(tier >= 5) Color4(1f,0.75f,0.15f,0.9f) else if(type == PlaneType.JET) Color4(0.2f,0.85f,1f,0.9f) else Color4(1f,1f,1f,0.9f),

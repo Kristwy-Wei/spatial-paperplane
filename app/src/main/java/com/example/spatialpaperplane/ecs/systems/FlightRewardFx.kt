@@ -105,6 +105,8 @@ class FlightFeedbackSystem : System() {
         AirRingFx.update(context.deltaTime)
         BankShotChallenge.update(context.deltaTime)
         CatchCueFx.update(context.deltaTime)
+        AimGuide.update()
+        FlightPathFx.update(context.deltaTime)
         val plane = GameplayManager.getCurrentPlane() ?: return
         val comp = plane.components[PaperPlaneComponent::class.java] ?: return
         PaperPlaneFactory.updateWings(plane, !comp.hasHitMesh && (GameState.planeGrabbed || !comp.isBeingHeld), context.deltaTime)

@@ -54,7 +54,9 @@ internal object NoseSelfChecks {
                 val bodyHit: Boolean; val noseClear: Boolean
                 try {
                     val group = CollisionGroup(GameConfig.GROUP_SPATIAL_MESH)
-                    bodyHit = scene.convexCast(body,tx.position,rotation,direction / direction.length(),0.03f,
+                    // Sweep onto the already-touching pose. Native initial-overlap
+                    // casts can return NaN contact vectors on this room mesh.
+                    bodyHit = scene.convexCast(body,tx.position+Vector3(0f,0.25f,0f),rotation,Vector3(0f,-1f,0f),0.25f,
                         CollisionCastHitMode.ALL,group,GameplayManager.planeRoot).results.any { MeshScanManager.isRoomMesh(it.entity) }
                     noseClear = scene.convexCast(nose,NoseContact.position(tx.position,rotation,type),rotation,
                         direction / direction.length(),0.03f,CollisionCastHitMode.ALL,group,GameplayManager.planeRoot)

@@ -60,6 +60,7 @@ object BalloonChallenge {
     internal fun origins(): List<Vector3> = balloons.map { it.origin }
     internal fun routeCenters(): List<Vector3> = balloons.filter { !it.popped && it.routeTarget }.map {position(it)}
     internal fun routeOrigins(): List<Vector3> = routePoints.toList()
+    internal fun targetIds(): List<Long> = balloons.map { it.entity.id }
     internal fun effectCount(): Int = pops.size
     internal fun fragmentCount(): Int = pops.sumOf { it.pieces.size }
     internal fun purelyVisual(): Boolean = root.getChildren().all { entity ->
@@ -103,6 +104,9 @@ object BalloonChallenge {
         if (!enabled() || !GameState.roomReady || GameState.planeGrabbed) return false
         val plane = GameplayManager.getCurrentPlane() ?: return false
         if (plane.components[PaperPlaneComponent::class.java]?.isBeingHeld != true) return false
+        // The complete room read must stay fixed before publishing targets, not only
+        // after the first pinch. Ordinary mesh deltas otherwise clear them every frame.
+        if (!MeshScanManager.freeze()) return false
         if (balloons.isNotEmpty() && !force) return true
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastAttempt < 1200L) return false
@@ -199,7 +203,7 @@ object BalloonChallenge {
         if (balloon.popped) return
         balloon.popped = true
         val center = position(balloon)
-        balloon.entity.destroy()
+        setVisible(balloon, false)
         val increment = GameState.recordBalloonPop()
         if(balloon.routeTarget)GameState.currentRoutePops++
         BankShotChallenge.onTarget(false)
@@ -219,8 +223,9 @@ object BalloonChallenge {
             }
         }
         val distance = GameplayManager.cameraAnchor?.let { (center - root.convertPositionFrom(Vector3.ZERO, it)).length() } ?: 1f
-        CollisionFlash.spawn(entity, GameState.currentBalloonsPopped, distance)
-        entity.components.set(ObjectAudioComponent(volume = 0.8f / (1f + distance * 0.14f),
+        // A balloon pop uses colored paper fragments, not the filled contact flash
+        // intended for furniture. Keep the ring and flight path visible behind it.
+        entity.components.set(ObjectAudioComponent(volume = 0.95f / (1f + distance * 0.05f),
             distanceAttenuationMode = DistanceAttenuationMode.FIXED, reverbVolume = 0.12f))
         val player = popSound?.let { entity.playAudio(it) }
         lastPopAudioValid = player?.valid == true
@@ -232,7 +237,9 @@ object BalloonChallenge {
     fun update(dt: Float) {
         val elapsed = dt.coerceIn(0f, 0.05f)
         time += elapsed
-        if (!enabled() || !GameState.roomReady) {
+        // Plane-local readiness can briefly change while moving through a coverage gap.
+        // Only invalidating the actual room snapshot removes its world-space targets.
+        if (!enabled() || !MeshScanManager.snapshotReady || !GameState.roomCalibrationConfirmed) {
             if (balloons.isNotEmpty()) clearTargets()
         } else {
             if (balloons.isEmpty()) prepare()
@@ -253,12 +260,19 @@ object BalloonChallenge {
     }
 
     fun newRound() {
-        clearTargets();lastAttempt=0L;generation++
-        GameState.currentRoutePops=0;GameState.routeTargetCount=0
+        // Keep the same room layout and live entities between throws. Refill popped
+        // targets in place instead of destroying and rebuilding the whole scene.
+        balloons.filter { it.popped }.forEach { it.popped = false; setVisible(it, true) }
+        lastAttempt=0L;generation++
+        GameState.currentRoutePops=0;GameState.routeTargetCount=routePoints.size
+        updateDescription()
         BankShotChallenge.newRound()
     }
+    private fun setVisible(balloon: Balloon, visible: Boolean) {
+        balloon.entity.getChildren().forEach { it.components[ModelComponent::class.java]?.isVisible = visible }
+    }
     fun clearTargets() {
-        balloons.filter { !it.popped }.forEach { it.entity.destroy() }
+        balloons.forEach { it.entity.destroy() }
         balloons.clear()
         arrows.forEach {it.destroy()};arrows.clear()
         routePoints=emptyList()
@@ -270,7 +284,7 @@ object BalloonChallenge {
             "${count()} 个彩色气球，${routePoints.size} 颗串线指向金环；本轮 ${GameState.currentBalloonsPopped} 个，${GameState.currentBalloonScore} 分"
     }
     private fun removePop(pop: Pop) {
-        pops.remove(pop); pop.player?.close(); CollisionFlash.remove(pop.entity); pop.entity.destroy()
+        pops.remove(pop); pop.player?.close(); pop.entity.destroy()
     }
     fun reset() {
         clearTargets(); pops.toList().forEach(::removePop)

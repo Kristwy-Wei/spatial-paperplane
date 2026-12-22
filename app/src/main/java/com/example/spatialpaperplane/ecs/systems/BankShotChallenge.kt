@@ -24,9 +24,6 @@ object BankShotChallenge {
     var armed=false
         private set
     internal var enabledInSelfTest=false
-    private var marker: Entity?=null
-    private var mesh: MeshResource?=null
-    private var material: PhysicallyBasedMaterial?=null
     private var attempt=0f
     private var searched=false
     fun initialize() {GameplayManager.planeRoot.addChild(root)}
@@ -57,37 +54,18 @@ object BankShotChallenge {
             if(!RoomFlightPath.clear(from,hit.position-incoming*0.18f,0.04f)||
                 !RoomFlightPath.clear(hit.position+normal*0.14f,exit,0.04f))continue
             target=Target(hit.position,normal,hit.entity.id,incoming,exit)
-            showMarker(hit.position,normal)
-            description("标记真实家具表面，反弹后扎气球奖励6金币，反弹后穿环奖励10金币")
+            description("实际家具反弹后扎气球奖励6金币，穿环奖励10金币")
             return true
             }
         }
         description("当前房间没有清晰的反弹进场路线")
         return false
     }
-    private fun showMarker(position: Vector3,normal: Vector3) {
-        marker?.destroy()
-        val ring=mesh ?: InteractionMarkerMesh.create("BankShotMarker").also {mesh=it}
-        val color=material ?: PhysicallyBasedMaterial.create().apply {
-            setBaseColor(Color4(1f,0.76f,0.22f,0.85f));setEmissiveColor(Color4(0.35f,0.20f,0.03f,0.85f))
-            setMetallic(0f);setRoughness(0.8f);setCullingMode(MaterialCullingMode.NONE)
-            setBlendingMode(BlendingMode.TRANSPARENT);toGlobal()
-        }.also {material=it}
-        root.components[TransformComponent::class.java]?.apply {this.position=position+normal*0.02f;quaternion=InteractionMarkerMesh.facing(normal)}
-        marker=ModelEntity(ring,color).apply {
-            setName("ActualFurnitureBankMarker");root.addChild(this)
-            components[TransformComponent::class.java]?.scaleVector=Vector3(0.15f,0.15f,0.15f)
-        }
-    }
     fun observeBounce(position: Vector3,normal: Vector3,meshId: Long?) {
-        val selected=target ?: return
-        val distance=(position-selected.position).length()
-        val alignment=Vector3.dot(normal,selected.normal)
         if((HandState.testInput && !enabledInSelfTest)||meshId==null||
-            (meshId!=selected.meshId && (distance>0.10f || alignment<0.9f))||
-            (position-selected.position).length()>0.28f||Vector3.dot(normal,selected.normal)<0.75f)return
+            MeshScanManager.root.getChildren().none {it.id==meshId && MeshScanManager.isRoomMesh(it)})return
         armed=true
-        description("已命中标记家具，继续扎气球或穿过金环")
+        description("已发生真实家具反弹，继续扎气球或穿过金环")
     }
     fun onTarget(gold: Boolean) {
         if(!armed || (HandState.testInput && !enabledInSelfTest))return
@@ -97,15 +75,15 @@ object BankShotChallenge {
         description("反弹挑战成功，本轮结算额外${bonus}金币")
     }
     fun beginFlight() {armed=false;GameState.bankShotBonus=0}
-    fun newRound() {target=null;armed=false;GameState.bankShotBonus=0;marker?.destroy();marker=null;attempt=0f;searched=false}
+    fun newRound() {target=null;armed=false;GameState.bankShotBonus=0;attempt=0f;searched=false}
     fun update(dt: Float) {
-        if(!GameState.roomReady)return
+        if(!enabledInSelfTest || !GameState.roomReady)return
         attempt+=dt.coerceIn(0f,0.05f)
         val idle=GameplayManager.getCurrentPlane()?.components?.get(com.example.spatialpaperplane.ecs.components.PaperPlaneComponent::class.java)?.isBeingHeld==true
         if(idle && !GameState.planeGrabbed && target==null && !searched && attempt>=1.5f) {attempt=0f;prepare()}
     }
     private fun description(value: String) {root.components[AccessibilityComponent::class.java]?.value=value}
-    fun reset() {newRound();mesh?.close();mesh=null;material?.close();material=null;enabledInSelfTest=false}
+    fun reset() {newRound();enabledInSelfTest=false}
 }
 
 internal object InteractionMarkerMesh {

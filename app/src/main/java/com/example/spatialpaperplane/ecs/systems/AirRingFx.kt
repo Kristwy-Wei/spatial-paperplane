@@ -72,7 +72,7 @@ internal object AirRingFx {
             setName("GoldenStarRay_$i");entity.addChild(this)
         } }
         val distance=GameplayManager.cameraAnchor?.let {(center-root.convertPositionFrom(Vector3.ZERO,it)).length()} ?: 1f
-        entity.components.set(ObjectAudioComponent(volume=0.85f/(1f+distance*0.14f),
+        entity.components.set(ObjectAudioComponent(volume=1f/(1f+distance*0.06f),
             distanceAttenuationMode=DistanceAttenuationMode.FIXED,reverbVolume=0.18f))
         val player=sound?.let {entity.playAudio(it)}
         lastAudioValid=player?.valid==true;lastAudioPosition=center

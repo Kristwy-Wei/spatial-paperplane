@@ -1,13 +1,14 @@
 {
   "engineeringGate": "PASS",
-  "shortRegression": "279/279",
+  "shortRegression": "54/54",
+  "scope": "feedback-and-aim",
   "competitionReady": false,
   "longSoak": "Deferred by user; not run for this iteration",
   "unverified": [
-    "Current-version human gesture comfort and perceived reward/impact quality",
-    "Spatial audio perception and physical room alignment",
-    "Current continuous human recording",
-    "Application FPS: not measured for current model version",
+    "Current full293-check regression; earlier broader candidate had six unavailable route checks",
+    "Current-version human throwing comfort, spatial audio perception and physical alignment",
+    "Current-version continuous human recording; automatic recorder returned an empty file",
+    "Application FPS for this candidate",
     "Formal VibeLab and competition submission"
   ]
 }

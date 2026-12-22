@@ -162,9 +162,9 @@ fun MainStage() {
             BalloonChallenge.root.components.set(AccessibilityComponent(label = "彩色气球挑战", value = "正在房间空处放置气球")
                 .apply { isAccessibilityElement = true })
             content.setAccessibilityActions(BalloonChallenge.root, "challenge.room-balloons") {}
-            BankShotChallenge.root.components.set(AccessibilityComponent(label="家具反弹挑战",value="正在寻找真实家具反弹路线")
+            AimGuide.root.components.set(AccessibilityComponent(label="机头瞄准辅助",value="抓住飞机后显示机头方向")
                 .apply {isAccessibilityElement=true})
-            content.setAccessibilityActions(BankShotChallenge.root,"challenge.furniture-bank") {}
+            content.setAccessibilityActions(AimGuide.root,"flight.aim-guide") {}
             // FlightSystem owns swept contacts and responses. Native queued Enter/Update
             // events must not settle an aircraft that has just reflected from that surface.
             // Keep the compact HUD in the same place relative to the head.
@@ -267,10 +267,18 @@ private fun HudPanel() {
                     val mid = size.width * 0.5f; val y = size.height * 0.45f
                     drawLine(ink.copy(alpha=0.7f),Offset(0f,y),Offset(mid-22.dp.toPx(),y),1.dp.toPx())
                     drawLine(ink.copy(alpha=0.7f),Offset(mid+22.dp.toPx(),y),Offset(size.width,y),1.dp.toPx())
-                    drawLine(ink,Offset(mid-15.dp.toPx(),y),Offset(mid-5.dp.toPx(),y),1.5.dp.toPx())
-                    drawLine(ink,Offset(mid-5.dp.toPx(),y),Offset(mid,y+5.dp.toPx()),1.5.dp.toPx())
-                    drawLine(ink,Offset(mid,y+5.dp.toPx()),Offset(mid+5.dp.toPx(),y),1.5.dp.toPx())
-                    drawLine(ink,Offset(mid+5.dp.toPx(),y),Offset(mid+15.dp.toPx(),y),1.5.dp.toPx())
+                    if(GameState.planeGrabbed) {
+                        val aimColor=if(GameState.aimHint.contains("气球") || GameState.aimHint.contains("金环"))Color(0xFFFFD778) else ink
+                        drawLine(aimColor,Offset(mid-10.dp.toPx(),y),Offset(mid-3.dp.toPx(),y),1.5.dp.toPx())
+                        drawLine(aimColor,Offset(mid+3.dp.toPx(),y),Offset(mid+10.dp.toPx(),y),1.5.dp.toPx())
+                        drawLine(aimColor,Offset(mid,y-7.dp.toPx()),Offset(mid,y-2.dp.toPx()),1.5.dp.toPx())
+                        drawLine(aimColor,Offset(mid,y+2.dp.toPx()),Offset(mid,y+7.dp.toPx()),1.5.dp.toPx())
+                    } else {
+                        drawLine(ink,Offset(mid-15.dp.toPx(),y),Offset(mid-5.dp.toPx(),y),1.5.dp.toPx())
+                        drawLine(ink,Offset(mid-5.dp.toPx(),y),Offset(mid,y+5.dp.toPx()),1.5.dp.toPx())
+                        drawLine(ink,Offset(mid,y+5.dp.toPx()),Offset(mid+5.dp.toPx(),y),1.5.dp.toPx())
+                        drawLine(ink,Offset(mid+5.dp.toPx(),y),Offset(mid+15.dp.toPx(),y),1.5.dp.toPx())
+                    }
                     for (i in 0..12) {
                         val x=size.width*i/12f
                         drawLine(dim.copy(alpha=0.6f),Offset(x,y),Offset(x,y-(if(i%3==0)5.dp.toPx() else 2.dp.toPx())),1.dp.toPx())
@@ -292,10 +300,10 @@ private fun HudPanel() {
                     verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                     val cue = when {
                         !GameState.roomReady -> "房间准备"
-                        GameState.planeGrabbed -> "前甩 · 松手"
+                        GameState.planeGrabbed -> GameState.aimHint.ifEmpty { "前甩 · 松手" }
                         GameState.airRingCleared -> "穿环成功 +8"
                         GameState.catchCueActive -> "捏住接力"
-                        bankPulse.value>0f -> "反弹挑战 +${GameState.bankShotBonus}"
+                        bankPulse.value>0f -> "反弹加分 +${GameState.bankShotBonus}"
                         comboPulse.value > 0f && GameState.currentBalloonsPopped > 0 -> "+${GameState.lastBalloonPoints} 分"
                         comboPulse.value > 0f && GameState.lastBounceCount > 0 -> "${GameState.lastBounceCount} 连反弹"
                         GameState.currentFlightProgress > 0f && GameState.lastRewardCoins == 0 -> "自然滑翔"

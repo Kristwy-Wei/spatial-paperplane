@@ -1,14 +1,14 @@
 {
-  "initialPid": 3026,
-  "restartedPid": 8256,
-  "installedSha256": "037152ff8db06bdca2bd51e856f4a948034b801c37a6a097aa60de96d9fe7c26",
-  "candidateMatch": true,
+  "installedSha256": "30662fdc6b2832ec998b9a4f8f59243e48951d69a1f051c2de3195aa3904b3e1",
   "launchSucceeded": true,
   "menusRestored": true,
   "restartSucceeded": true,
   "nativeProgressEqual": true,
   "inlineInstrumentsRetained": true,
-  "threePlaneSelectionVerified": true,
   "readyRoomCalibrationHidden": true,
-  "scope": "Current connected-challenge Release; inline menus, current plane restoration and persisted coin/type after restart"
+  "ordinaryReleaseIdleBalloonValuesStable": true,
+  "idleSamples": 4,
+  "samplingSeconds": 6,
+  "currentPid": "29127",
+  "scope": "Current feedback-and-aim Release; inline More, persisted coin/type after restart and stable ready-room balloons, queried including out-of-view owners"
 }

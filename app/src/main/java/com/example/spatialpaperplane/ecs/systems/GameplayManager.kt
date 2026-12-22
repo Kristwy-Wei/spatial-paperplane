@@ -116,6 +116,8 @@ object GameplayManager {
         AirRingFx.initialize()
         BankShotChallenge.initialize()
         CatchCueFx.initialize()
+        AimGuide.initialize()
+        FlightPathFx.initialize()
         active = true
     }
 
@@ -435,7 +437,10 @@ object GameplayManager {
     private fun scheduleRespawn(plane: Entity) {
         handler.postDelayed({
             if (active && currentPlane === plane) {
-                if (GameState.lastLandingHit) LandingChallenge.nextTarget()
+                if (GameState.lastLandingHit) {
+                    LandingChallenge.nextTarget()
+                    BalloonChallenge.clearTargets()
+                }
                 spawnPlane(forceRespawn = true)
             }
         }, (GameConfig.RESPAWN_DELAY * 1000).toLong())
@@ -464,6 +469,8 @@ object GameplayManager {
         AirRingFx.reset()
         BankShotChallenge.reset()
         CatchCueFx.reset()
+        AimGuide.reset()
+        FlightPathFx.reset()
         CollisionFlash.reset()
         FlightRewardFx.reset()
         GameState.lastRewardCoins = 0

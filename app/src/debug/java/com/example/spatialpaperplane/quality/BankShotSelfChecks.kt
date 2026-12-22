@@ -25,14 +25,13 @@ internal object BankShotSelfChecks {
             GameplayManager.spawnPlane(forceRespawn=true);LandingChallenge.prepare(force=true)
             BalloonChallenge.prepare(force=true)
             val prepared=BankShotChallenge.prepare(force=true);val target=BankShotChallenge.target
-            record("bank-marker-is-on-real-furniture-with-clear-exit",prepared && target!=null &&
+            record("bank-fixture-uses-real-furniture-with-clear-exit",prepared && target!=null &&
                 RoomFlightPath.clear(target.position+target.normal*0.14f,target.exit,0.04f),
                 "Measured bank target=$target")
-            record("bank-marker-does-not-create-a-virtual-obstacle",BankShotChallenge.root.getChildren().none {
-                it.components[CollisionComponent::class.java]!=null
-            } && target!=null,"Only the actual furniture collider can arm the challenge")
+            record("bank-challenge-adds-no-furniture-overlay",target!=null && BankShotChallenge.root.getChildrenCount()==0,
+                "Real furniture stays visually unchanged; there are no arrows, labels or virtual obstacles")
             if(target==null) {
-                record("native-marked-furniture-bounce-arms-challenge",false,"No measured suitable bank target")
+                record("native-real-furniture-bounce-arms-challenge",false,"No measured suitable bank target")
                 record("bank-target-rewards-once-and-resets",false,"No measured suitable bank target")
                 return
             }
@@ -43,7 +42,7 @@ internal object BankShotSelfChecks {
             comp.velocity=direction*2.2f;comp.isBeingHeld=false;GameState.lastLaunchSpeed=2.2f
             GameplayManager.onPlaneReleased(plane)
             withTimeoutOrNull(1500) {while(comp.bounceCount==0 && !comp.hasHitMesh)delay(5)}
-            record("native-marked-furniture-bounce-arms-challenge",comp.bounceCount>0 && BankShotChallenge.armed,
+            record("native-real-furniture-bounce-arms-challenge",comp.bounceCount>0 && BankShotChallenge.armed,
                 "Native tip contact: bounces=${comp.bounceCount}; armed=${BankShotChallenge.armed}; end=${comp.endReason}")
             BankShotChallenge.onTarget(false);val first=GameState.bankShotBonus
             BankShotChallenge.onTarget(false);BankShotChallenge.onTarget(true);val upgraded=GameState.bankShotBonus

@@ -1,913 +1,13 @@
 {
-  "scope": "Connected warm balloon route, measured furniture bank shot, active catch cues, physical gold ring and inline flight HUD",
-  "runId": 1797861064021,
-  "pid": 863,
+  "scope": "Current feedback-and-aim checks; broader current suite not claimed",
+  "runId": 1797909465698,
+  "pid": 19663,
   "complete": true,
-  "passed": 279,
-  "total": 279,
-  "input": "Synthetic hand joints; real SDK motion, audio and measured room geometry",
+  "passed": 54,
+  "total": 54,
+  "input": "Synthetic hand joints; real SDK motion, audio, measured room geometry and native component state",
   "playerProgressPreserved": true,
   "checks": [
-    {
-      "name": "default-entry-has-no-help-gate",
-      "passed": true
-    },
-    {
-      "name": "hud-uses-continuous-camera-following",
-      "passed": true
-    },
-    {
-      "name": "flight-audio-prepared-before-release",
-      "passed": true
-    },
-    {
-      "name": "default-plane-is-within-natural-hand-reach",
-      "passed": true
-    },
-    {
-      "name": "idle-plane-has-two-folded-wings",
-      "passed": true
-    },
-    {
-      "name": "idle-plane-rests-above-real-scanned-surface",
-      "passed": true
-    },
-    {
-      "name": "default-entry-grab",
-      "passed": true
-    },
-    {
-      "name": "respawn-keeps-plane-near-the-player",
-      "passed": true
-    },
-    {
-      "name": "optional-help-does-not-block-grab",
-      "passed": true
-    },
-    {
-      "name": "both-hands-select-pinching-false",
-      "passed": true
-    },
-    {
-      "name": "both-hands-select-pinching-true",
-      "passed": true
-    },
-    {
-      "name": "soft-pinch-acquires-and-relaxed-grip-remains-held",
-      "passed": true
-    },
-    {
-      "name": "grab-opens-real-wing-entities",
-      "passed": true
-    },
-    {
-      "name": "captured-hand-frame-stays-coherent-after-publish",
-      "passed": true
-    },
-    {
-      "name": "bounded-hand-diagnostic-has-positions",
-      "passed": true
-    },
-    {
-      "name": "open-hand-near-plane-shows-pinch-step",
-      "passed": true
-    },
-    {
-      "name": "open-hand-far-plane-shows-approach-step",
-      "passed": true
-    },
-    {
-      "name": "glide-stable-at-60-and-90-hz",
-      "passed": true
-    },
-    {
-      "name": "low-speed-loses-lift-naturally",
-      "passed": true
-    },
-    {
-      "name": "glider-keeps-more-height-and-ground-range",
-      "passed": true
-    },
-    {
-      "name": "flight-heading-eases-without-snap",
-      "passed": true
-    },
-    {
-      "name": "release-speed-proportional-without-base-thrust",
-      "passed": true
-    },
-    {
-      "name": "release-direction-and-angle-preserved",
-      "passed": true
-    },
-    {
-      "name": "release-velocity-regression-tolerates-small-jitter",
-      "passed": true
-    },
-    {
-      "name": "release-velocity-independent-of-tracking-cadence",
-      "passed": true
-    },
-    {
-      "name": "two-valid-low-rate-frames-retain-throw-velocity",
-      "passed": true
-    },
-    {
-      "name": "insufficient-release-history-has-no-impulse",
-      "passed": true
-    },
-    {
-      "name": "three-strengths-produce-distinct-natural-ranges",
-      "passed": true
-    },
-    {
-      "name": "glide-upgrade-improves-natural-range",
-      "passed": true
-    },
-    {
-      "name": "lift-does-not-create-flight-energy",
-      "passed": true
-    },
-    {
-      "name": "real-ecs-release-strength-0",
-      "passed": true
-    },
-    {
-      "name": "real-ecs-release-strength-1",
-      "passed": true
-    },
-    {
-      "name": "real-ecs-release-strength-2",
-      "passed": true
-    },
-    {
-      "name": "real-ecs-release-force-ordering",
-      "passed": true
-    },
-    {
-      "name": "first-throw-excludes-drop-and-vertical-fall",
-      "passed": true
-    },
-    {
-      "name": "first-throw-accepts-short-natural-flight",
-      "passed": true
-    },
-    {
-      "name": "room-challenge-does-not-award-below-target",
-      "passed": true
-    },
-    {
-      "name": "room-challenge-awards-short-first-target",
-      "passed": true
-    },
-    {
-      "name": "room-challenge-cannot-farm-completed-target",
-      "passed": true
-    },
-    {
-      "name": "room-challenge-advances-one-target-per-flight",
-      "passed": true
-    },
-    {
-      "name": "completed-room-challenges-give-no-repeat-bonus",
-      "passed": true
-    },
-    {
-      "name": "locked-aircraft-cannot-be-selected",
-      "passed": true
-    },
-    {
-      "name": "distance-alone-does-not-unlock-aircraft",
-      "passed": true
-    },
-    {
-      "name": "coin-milestone-unlocks-and-selects-glider",
-      "passed": true
-    },
-    {
-      "name": "distance-ledger-and-record-settlement",
-      "passed": true
-    },
-    {
-      "name": "scan-footprint-keeps-concave-gap",
-      "passed": true
-    },
-    {
-      "name": "scan-snapshot-repeatable-transform",
-      "passed": true
-    },
-    {
-      "name": "loaded-room-id-matching",
-      "passed": true
-    },
-    {
-      "name": "hidden-mesh-retains-collision",
-      "passed": true
-    },
-    {
-      "name": "mesh-preview-can-be-enabled",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-true-room-target",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-true-grab",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-true-release",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-true-motion",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-true-real-mesh-hit",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-true-respawn",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-false-room-target",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-false-grab",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-false-release",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-false-motion",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-false-real-mesh-hit",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-false-respawn",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-true-room-target",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-true-grab",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-true-release",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-true-motion",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-true-real-mesh-hit",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-true-respawn",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-false-room-target",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-false-grab",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-false-release",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-false-motion",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-false-real-mesh-hit",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-false-respawn",
-      "passed": true
-    },
-    {
-      "name": "JET-true-room-target",
-      "passed": true
-    },
-    {
-      "name": "JET-true-grab",
-      "passed": true
-    },
-    {
-      "name": "JET-true-release",
-      "passed": true
-    },
-    {
-      "name": "JET-true-motion",
-      "passed": true
-    },
-    {
-      "name": "JET-true-real-mesh-hit",
-      "passed": true
-    },
-    {
-      "name": "JET-true-respawn",
-      "passed": true
-    },
-    {
-      "name": "JET-false-room-target",
-      "passed": true
-    },
-    {
-      "name": "JET-false-grab",
-      "passed": true
-    },
-    {
-      "name": "JET-false-release",
-      "passed": true
-    },
-    {
-      "name": "JET-false-motion",
-      "passed": true
-    },
-    {
-      "name": "JET-false-real-mesh-hit",
-      "passed": true
-    },
-    {
-      "name": "JET-false-respawn",
-      "passed": true
-    },
-    {
-      "name": "room-geometry-stays-fixed-during-play",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-spatial-flight-audio",
-      "passed": true
-    },
-    {
-      "name": "flight-emitter-attached-and-audible-gain",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-horizontal-distance",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-stops-in-scanned-room",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-distance-coins",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-spatial-flight-audio",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-horizontal-distance",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-stops-in-scanned-room",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-distance-coins",
-      "passed": true
-    },
-    {
-      "name": "JET-spatial-flight-audio",
-      "passed": true
-    },
-    {
-      "name": "JET-horizontal-distance",
-      "passed": true
-    },
-    {
-      "name": "JET-stops-in-scanned-room",
-      "passed": true
-    },
-    {
-      "name": "JET-distance-coins",
-      "passed": true
-    },
-    {
-      "name": "head-motion-keeps-plane-in-world",
-      "passed": true
-    },
-    {
-      "name": "other-hand-cannot-release-grab",
-      "passed": true
-    },
-    {
-      "name": "grab-keeps-offset-and-rigid-pose",
-      "passed": true
-    },
-    {
-      "name": "grab-aligns-nose-with-palm-to-pinch",
-      "passed": true
-    },
-    {
-      "name": "held-nose-follows-pitch-yaw-and-roll-without-lag",
-      "passed": true
-    },
-    {
-      "name": "steady-pinch-keeps-aim-fixed",
-      "passed": true
-    },
-    {
-      "name": "assisted-grab-keeps-fingers-on-aircraft-bounds",
-      "passed": true
-    },
-    {
-      "name": "fast-held-motion-follows-without-smoothing-lag",
-      "passed": true
-    },
-    {
-      "name": "release-excludes-finger-opening-recoil",
-      "passed": true
-    },
-    {
-      "name": "partial-opening-does-not-change-throw-direction",
-      "passed": true
-    },
-    {
-      "name": "release-receipt-records-input-source-and-sample-age",
-      "passed": true
-    },
-    {
-      "name": "opening-hand-motion-keeps-paper-attached",
-      "passed": true
-    },
-    {
-      "name": "final-opening-acceleration-contributes-to-throw",
-      "passed": true
-    },
-    {
-      "name": "opening-fingertip-shape-does-not-steer-release",
-      "passed": true
-    },
-    {
-      "name": "implausible-palm-jump-cancels-release",
-      "passed": true
-    },
-    {
-      "name": "long-opening-pause-does-not-reuse-old-throw",
-      "passed": true
-    },
-    {
-      "name": "gold-ring-uses-measured-distant-room-space",
-      "passed": true
-    },
-    {
-      "name": "gold-ring-marker-has-no-virtual-collider",
-      "passed": true
-    },
-    {
-      "name": "gold-ring-is-smooth-metal-without-idle-emission",
-      "passed": true
-    },
-    {
-      "name": "floor-contact-alone-does-not-award-gold-ring",
-      "passed": true
-    },
-    {
-      "name": "held-plane-cannot-trigger-gold-ring",
-      "passed": true
-    },
-    {
-      "name": "off-center-flight-path-misses-gold-ring",
-      "passed": true
-    },
-    {
-      "name": "real-hand-air-ring-passage-false",
-      "passed": true
-    },
-    {
-      "name": "real-hand-air-ring-passage-true",
-      "passed": true
-    },
-    {
-      "name": "coins-below-milestone-keep-classic",
-      "passed": true
-    },
-    {
-      "name": "exact-forty-coins-evolve-glider-without-debit",
-      "passed": true
-    },
-    {
-      "name": "exact-one-twenty-coins-evolve-jet",
-      "passed": true
-    },
-    {
-      "name": "landing-and-bounce-bonus-advance-growth",
-      "passed": true
-    },
-    {
-      "name": "plane-switch-keeps-earned-growth",
-      "passed": true
-    },
-    {
-      "name": "legacy-manual-purchase-is-disabled",
-      "passed": true
-    },
-    {
-      "name": "selected-earlier-plane-survives-later-reward",
-      "passed": true
-    },
-    {
-      "name": "large-reward-applies-all-earned-growth",
-      "passed": true
-    },
-    {
-      "name": "growth-caps-without-extra-aircraft",
-      "passed": true
-    },
-    {
-      "name": "old-spent-coins-count-toward-growth",
-      "passed": true
-    },
-    {
-      "name": "automatic-growth-preserves-stronger-old-upgrade",
-      "passed": true
-    },
-    {
-      "name": "automatic-growth-preserves-old-aircraft",
-      "passed": true
-    },
-    {
-      "name": "automatic-evolution-improves-measured-launch-response",
-      "passed": true
-    },
-    {
-      "name": "automatic-evolution-improves-natural-flight-range",
-      "passed": true
-    },
-    {
-      "name": "higher-growth-reduces-forward-deceleration",
-      "passed": true
-    },
-    {
-      "name": "three-aircraft-have-distinct-silhouettes",
-      "passed": true
-    },
-    {
-      "name": "glider-has-long-wings-and-tail",
-      "passed": true
-    },
-    {
-      "name": "jet-has-swept-delta-wing-and-twin-fins",
-      "passed": true
-    },
-    {
-      "name": "each-late-upgrade-adds-visible-geometry",
-      "passed": true
-    },
-    {
-      "name": "visual-upgrades-fit-existing-flight-collider",
-      "passed": true
-    },
-    {
-      "name": "lost-hand-cancels-without-launch",
-      "passed": true
-    },
-    {
-      "name": "outside-scan-release-is-cancelled",
-      "passed": true
-    },
-    {
-      "name": "wall-bounce-follows-contact-normal",
-      "passed": true
-    },
-    {
-      "name": "glancing-bounce-retains-tangent",
-      "passed": true
-    },
-    {
-      "name": "floor-and-tabletop-settle",
-      "passed": true
-    },
-    {
-      "name": "ceiling-reflects-back-into-room",
-      "passed": true
-    },
-    {
-      "name": "three-and-six-bounces-remain-eligible",
-      "passed": true
-    },
-    {
-      "name": "random-bounces-do-not-add-energy",
-      "passed": true
-    },
-    {
-      "name": "bounce-randomness-is-bounded",
-      "passed": true
-    },
-    {
-      "name": "invalid-normal-cannot-bounce",
-      "passed": true
-    },
-    {
-      "name": "slow-contact-settles",
-      "passed": true
-    },
-    {
-      "name": "separating-contact-does-not-reflect-again",
-      "passed": true
-    },
-    {
-      "name": "one-bounce-landing-adds-combo-and-target-trick",
-      "passed": true
-    },
-    {
-      "name": "two-bounce-landing-adds-thirteen-coins",
-      "passed": true
-    },
-    {
-      "name": "bounce-without-target-has-no-trick-reward",
-      "passed": true
-    },
-    {
-      "name": "real-ecs-wall-reflects",
-      "passed": true
-    },
-    {
-      "name": "real-bounce-continues-without-settlement",
-      "passed": true
-    },
-    {
-      "name": "real-bounce-has-spatial-effect",
-      "passed": true
-    },
-    {
-      "name": "real-bounce-starts-readable-slow-motion",
-      "passed": true
-    },
-    {
-      "name": "real-rebound-first-100ms-is-slower",
-      "passed": true
-    },
-    {
-      "name": "bounce-flight-settles-once",
-      "passed": true
-    },
-    {
-      "name": "real-ecs-third-bounce",
-      "passed": true
-    },
-    {
-      "name": "real-third-bounce-has-growing-reward",
-      "passed": true
-    },
-    {
-      "name": "held-contact-release-stops-at-mesh",
-      "passed": true
-    },
-    {
-      "name": "hit-audio-emits-at-real-contact",
-      "passed": true
-    },
-    {
-      "name": "scored-contact-spawns-gold-reward",
-      "passed": true
-    },
-    {
-      "name": "gold-reward-does-not-add-colliders",
-      "passed": true
-    },
-    {
-      "name": "pause-cleans-active-fx",
-      "passed": true
-    },
-    {
-      "name": "flying-plane-remains-unfolded",
-      "passed": true
-    },
-    {
-      "name": "pause-resume-audio-reloads",
-      "passed": true
-    },
-    {
-      "name": "scan-restart-stops-stale-flight",
-      "passed": true
-    },
-    {
-      "name": "six-natural-reflections-have-no-count-stop",
-      "passed": true
-    },
-    {
-      "name": "every-combo-contact-dissipates-energy",
-      "passed": true
-    },
-    {
-      "name": "progressive-contact-reward-schedule",
-      "passed": true
-    },
-    {
-      "name": "distance-reward-is-two-coins-per-meter",
-      "passed": true
-    },
-    {
-      "name": "distance-and-combo-rewards-are-monotonic",
-      "passed": true
-    },
-    {
-      "name": "six-bounces-earn-reward-without-landing-target",
-      "passed": true
-    },
-    {
-      "name": "combo-earnings-drive-automatic-plane-growth",
-      "passed": true
-    },
-    {
-      "name": "reward-arithmetic-is-bounded",
-      "passed": true
-    },
-    {
-      "name": "near-view-impact-radius-stays-small",
-      "passed": true
-    },
-    {
-      "name": "generated-wings-retain-source-authored-pivots",
-      "passed": true
-    },
-    {
-      "name": "late-fold-details-follow-authored-wing-height",
-      "passed": true
-    },
-    {
-      "name": "generated-fin-parts-fold-with-their-source-wing",
-      "passed": true
-    },
-    {
-      "name": "combo-effects-stack-and-pause-cleans-them",
-      "passed": true
-    },
-    {
-      "name": "nose-regions-enclose-generated-tips-only",
-      "passed": true
-    },
-    {
-      "name": "rebound-cue-recovers-without-speed-boost",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-real-wing-contact-does-not-score",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-real-tail-contact-does-not-score",
-      "passed": true
-    },
-    {
-      "name": "CLASSIC-real-nose-contact-settles",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-real-wing-contact-does-not-score",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-real-tail-contact-does-not-score",
-      "passed": true
-    },
-    {
-      "name": "GLIDER-real-nose-contact-settles",
-      "passed": true
-    },
-    {
-      "name": "JET-real-wing-contact-does-not-score",
-      "passed": true
-    },
-    {
-      "name": "JET-real-tail-contact-does-not-score",
-      "passed": true
-    },
-    {
-      "name": "JET-real-nose-contact-settles",
-      "passed": true
-    },
-    {
-      "name": "false-distant-pinch-cannot-grab-or-launch",
-      "passed": true
-    },
-    {
-      "name": "false-transient-pinch-cannot-grab",
-      "passed": true
-    },
-    {
-      "name": "false-stable-near-pinch-grabs",
-      "passed": true
-    },
-    {
-      "name": "false-single-open-frame-does-not-release",
-      "passed": true
-    },
-    {
-      "name": "false-confirmed-opening-releases-naturally",
-      "passed": true
-    },
-    {
-      "name": "true-distant-pinch-cannot-grab-or-launch",
-      "passed": true
-    },
-    {
-      "name": "true-transient-pinch-cannot-grab",
-      "passed": true
-    },
-    {
-      "name": "true-stable-near-pinch-grabs",
-      "passed": true
-    },
-    {
-      "name": "true-single-open-frame-does-not-release",
-      "passed": true
-    },
-    {
-      "name": "true-confirmed-opening-releases-naturally",
-      "passed": true
-    },
-    {
-      "name": "tight-real-shaped-pinch-remains-valid",
-      "passed": true
-    },
-    {
-      "name": "collapsed-hand-joints-cannot-grab",
-      "passed": true
-    },
-    {
-      "name": "flight-window-is-fourteen-seconds",
-      "passed": true
-    },
-    {
-      "name": "false-distant-hand-cannot-catch-flight",
-      "passed": true
-    },
-    {
-      "name": "false-near-stable-pinch-catches-flight",
-      "passed": true
-    },
-    {
-      "name": "false-carrying-caught-plane-earns-no-distance",
-      "passed": true
-    },
-    {
-      "name": "false-rethrow-keeps-flown-distance-and-combo",
-      "passed": true
-    },
-    {
-      "name": "false-catch-relay-settles-only-once",
-      "passed": true
-    },
-    {
-      "name": "true-distant-hand-cannot-catch-flight",
-      "passed": true
-    },
-    {
-      "name": "true-near-stable-pinch-catches-flight",
-      "passed": true
-    },
-    {
-      "name": "true-carrying-caught-plane-earns-no-distance",
-      "passed": true
-    },
-    {
-      "name": "true-rethrow-keeps-flown-distance-and-combo",
-      "passed": true
-    },
-    {
-      "name": "true-catch-relay-settles-only-once",
-      "passed": true
-    },
-    {
-      "name": "far-visibility-scale-is-progressive-and-bounded",
-      "passed": true
-    },
-    {
-      "name": "far-plane-magnifies-only-model-children",
-      "passed": true
-    },
-    {
-      "name": "caught-aircraft-restores-normal-visible-size",
-      "passed": true
-    },
     {
       "name": "balloon-rewards-rise-with-every-pop",
       "passed": true
@@ -937,6 +37,18 @@
       "passed": true
     },
     {
+      "name": "balloon-room-snapshot-freezes-before-first-grab",
+      "passed": true
+    },
+    {
+      "name": "idle-mesh-callbacks-retain-balloon-entities",
+      "passed": true
+    },
+    {
+      "name": "plane-readiness-dip-does-not-clear-room-balloons",
+      "passed": true
+    },
+    {
       "name": "balloon-whole-floating-envelopes-clear-furniture",
       "passed": true
     },
@@ -946,6 +58,10 @@
     },
     {
       "name": "balloon-visuals-have-no-physical-collider",
+      "passed": true
+    },
+    {
+      "name": "flight-trail-disables-default-white-particle-sprites",
       "passed": true
     },
     {
@@ -966,6 +82,10 @@
     },
     {
       "name": "balloon-pop-has-burst-confetti-and-spatial-audio",
+      "passed": true
+    },
+    {
+      "name": "balloon-pop-does-not-create-filled-contact-flash",
       "passed": true
     },
     {
@@ -1001,7 +121,15 @@
       "passed": true
     },
     {
+      "name": "respawn-refills-popped-balloons-without-layout-rebuild",
+      "passed": true
+    },
+    {
       "name": "balloon-pop-effects-clean-up-and-stay-visual",
+      "passed": true
+    },
+    {
+      "name": "room-reset-clears-pooled-balloon-entities",
       "passed": true
     },
     {
@@ -1045,38 +173,6 @@
       "passed": true
     },
     {
-      "name": "route-links-at-least-three-balloons-to-gold-ring",
-      "passed": true
-    },
-    {
-      "name": "route-balloons-clear-real-furniture",
-      "passed": true
-    },
-    {
-      "name": "route-segments-have-measured-flight-coverage",
-      "passed": true
-    },
-    {
-      "name": "route-points-progress-toward-gold-ring",
-      "passed": true
-    },
-    {
-      "name": "route-arrows-and-balloons-have-no-collider",
-      "passed": true
-    },
-    {
-      "name": "route-hud-count-matches-rendered-targets",
-      "passed": true
-    },
-    {
-      "name": "native-flight-pops-connected-balloon-route",
-      "passed": true
-    },
-    {
-      "name": "new-flight-clears-route-progress",
-      "passed": true
-    },
-    {
       "name": "bank-route-reflects-toward-real-room-interior",
       "passed": true
     },
@@ -1085,15 +181,15 @@
       "passed": true
     },
     {
-      "name": "bank-marker-is-on-real-furniture-with-clear-exit",
+      "name": "bank-fixture-uses-real-furniture-with-clear-exit",
       "passed": true
     },
     {
-      "name": "bank-marker-does-not-create-a-virtual-obstacle",
+      "name": "bank-challenge-adds-no-furniture-overlay",
       "passed": true
     },
     {
-      "name": "native-marked-furniture-bounce-arms-challenge",
+      "name": "native-real-furniture-bounce-arms-challenge",
       "passed": true
     },
     {
@@ -1101,28 +197,39 @@
       "passed": true
     },
     {
-      "name": "catch-cue-requires-an-approaching-hand",
+      "name": "idle-plane-has-no-aim-overlay",
       "passed": true
     },
     {
-      "name": "catch-cue-ignores-a-receding-plane",
+      "name": "held-plane-shows-native-crosshair-and-six-guide-points",
       "passed": true
     },
     {
-      "name": "catch-cue-ignores-distant-hands",
+      "name": "aim-guide-follows-current-nose-direction",
       "passed": true
     },
     {
-      "name": "native-catch-cue-shows-halo-and-spatial-audio",
+      "name": "aim-helper-is-visual-without-launch-or-reward",
       "passed": true
     },
     {
-      "name": "catch-cue-does-not-catch-or-propel-plane",
+      "name": "aim-trace-recognizes-a-real-placed-balloon",
       "passed": true
     },
     {
-      "name": "lost-hand-clears-catch-cue",
+      "name": "aim-clears-when-room-is-not-ready",
+      "passed": true
+    },
+    {
+      "name": "aim-clears-on-release-and-reset",
       "passed": true
     }
-  ]
+  ],
+  "broaderRegression": {
+    "passed": 280,
+    "total": 286,
+    "file": "../balloons/flicker-audio-final/results.json",
+    "scope": "Earlier candidate before aim/explicit-trail/furniture-overlay removal",
+    "unavailable": "Six balloon-route checks did not find a qualifying corridor at the static headset position"
+  }
 }

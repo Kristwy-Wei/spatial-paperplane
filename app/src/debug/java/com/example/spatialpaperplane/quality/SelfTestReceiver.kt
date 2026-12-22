@@ -207,7 +207,8 @@ class SelfTestReceiver : BroadcastReceiver() {
                     }
                     return@launch
                 }
-                if (command == "run" || command == "balloon-run") runTests(context, command == "balloon-run") else {
+                if (command in listOf("run", "balloon-run", "feedback-run"))
+                    runTests(context, command == "balloon-run", command == "feedback-run") else {
                     if (command == "restore") {
                         GameState.coins = intent.getIntExtra("coins", GameState.coins)
                         GameState.saveProgress()
@@ -219,7 +220,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 context.filesDir.resolve("selftest-error.txt").writeText(e.stackTraceToString())
                 Log.e(TAG, "Selftest failed", e)
-                if (intent.getStringExtra("command") in listOf("run", "balloon-run")) {
+                if (intent.getStringExtra("command") in listOf("run", "balloon-run", "feedback-run")) {
                     val file = context.filesDir.resolve("selftest.json")
                     val previous = if (file.exists()) JSONObject(file.readText()) else JSONObject()
                     previous.put("complete", false).put("error", e.stackTraceToString())
@@ -287,7 +288,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             }))
     }
 
-    private suspend fun runTests(context: Context, balloonsOnly: Boolean = false) {
+    private suspend fun runTests(context: Context, balloonsOnly: Boolean = false, feedbackOnly: Boolean = false) {
         check(!HandState.testInput) { "A selftest is already running" }
         val runId = System.currentTimeMillis()
         context.filesDir.resolve("selftest.json").writeText(JSONObject().put("runId", runId)
@@ -350,7 +351,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             check(temp.renameTo(context.filesDir.resolve("selftest.json"))) { "Cannot checkpoint selftest" }
         }
         try {
-            if (!balloonsOnly) {
+            if (!balloonsOnly && !feedbackOnly) {
             InitialHandSelfChecks.run(::record, savedHelp, { snapshot() })
             GlideMathSelfChecks.run(::record)
             val measuredStrengths = mutableListOf<Float>()
@@ -394,13 +395,7 @@ class SelfTestReceiver : BroadcastReceiver() {
             CatchSelfChecks.run(::record)
             VisibilitySelfChecks.run(::record)
             }
-            BalloonSelfChecks.run(::record)
-            if (!balloonsOnly) AirRingSelfChecks.run(::record)
-            if (!balloonsOnly) {
-                RouteSelfChecks.run(::record)
-                BankShotSelfChecks.run(::record)
-                CatchCueSelfChecks.run(::record)
-            }
+            runRoomInteractionChecks(balloonsOnly, feedbackOnly, ::record)
         } catch (e: Exception) {
             error = e.stackTraceToString()
             record("execution-error", false, error)
@@ -445,8 +440,8 @@ class SelfTestReceiver : BroadcastReceiver() {
             GameState.showHelp = savedHelp
             PlayerProgressGuard.complete(context)
             val output = JSONObject().put("runId", runId).put("pid", android.os.Process.myPid())
-                .put("complete", error == null && results.length() == if (balloonsOnly) 24 else EXPECTED_CHECKS)
-                .put("scope", if (balloonsOnly) "balloons-only" else "full-regression")
+                .put("complete", error == null && results.length() == if (balloonsOnly) 31 else if(feedbackOnly)54 else EXPECTED_CHECKS)
+                .put("scope", if (balloonsOnly) "balloons-only" else if(feedbackOnly)"feedback-and-aim" else "full-regression")
                 .put("error", error ?: JSONObject.NULL)
                 .put("input", "synthetic hand joint poses; real SDK ECS and real scanned room")
                 .put("results", results).put("restoredProgress", true)
@@ -457,7 +452,20 @@ class SelfTestReceiver : BroadcastReceiver() {
     }
 
 
-    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 279 }
+    // Keep the late interaction suspend points out of the large save/restore
+    // continuation; ART on the target device can abort while resuming that frame.
+    private suspend fun runRoomInteractionChecks(balloonsOnly: Boolean, feedbackOnly: Boolean, record: (String, Boolean, Any) -> Unit) {
+        BalloonSelfChecks.run(record)
+        if (!balloonsOnly) {
+            AirRingSelfChecks.run(record)
+            if(!feedbackOnly)RouteSelfChecks.run(record)
+            BankShotSelfChecks.run(record)
+            if(!feedbackOnly)CatchCueSelfChecks.run(record)
+            AimSelfChecks.run(record)
+        }
+    }
+
+    companion object { private const val TAG = "PaperPlaneSelfTest"; private const val EXPECTED_CHECKS = 293 }
 }
 
 internal object SyntheticHands {

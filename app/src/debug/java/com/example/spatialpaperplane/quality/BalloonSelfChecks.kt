@@ -3,6 +3,11 @@ package com.example.spatialpaperplane.quality
 import com.example.spatialpaperplane.data.*
 import com.example.spatialpaperplane.ecs.components.PaperPlaneComponent
 import com.example.spatialpaperplane.ecs.systems.*
+import com.example.spatialpaperplane.manager.MeshScanManager
+import com.pico.spatial.core.ecs.ModelComponent
+import com.pico.spatial.core.ecs.ParticleComponent
+import com.pico.spatial.core.ecs.particle.ParticleBlendingMode
+import com.pico.spatial.core.ecs.particle.ParticleColorMode
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
@@ -36,6 +41,23 @@ internal object BalloonSelfChecks {
             val total = BalloonChallenge.count()
             record("balloon-targets-use-real-room-and-bounded-count", prepared && total in 2..BalloonChallenge.MAX_BALLOONS,
                 "${BalloonChallenge.searchSummary}; targets=$total")
+            record("balloon-room-snapshot-freezes-before-first-grab", MeshScanManager.frozen && MeshScanManager.snapshotReady &&
+                !GameState.planeGrabbed, "Stable measured room is committed before idle targets appear")
+            val originalIds = BalloonChallenge.targetIds()
+            val originalOrigins = BalloonChallenge.origins()
+            repeat(10) { GameplayManager.onScanCoverageChanged(); delay(25) }
+            record("idle-mesh-callbacks-retain-balloon-entities", BalloonChallenge.targetIds() == originalIds &&
+                BalloonChallenge.origins() == originalOrigins && BalloonChallenge.count() == total &&
+                BalloonChallenge.root.getChildren().map { it.id }.containsAll(originalIds),
+                "Ten native-scene coverage notifications before grabbing keep the same attached targets")
+            val ready = GameState.roomReady
+            GameState.roomReady = false
+            BalloonChallenge.update(0.02f)
+            BalloonChallenge.update(0.02f)
+            val retained = BalloonChallenge.targetIds() == originalIds && BalloonChallenge.count() == total
+            GameState.roomReady = ready
+            record("plane-readiness-dip-does-not-clear-room-balloons", retained,
+                "A plane-local readiness gap preserves the still-valid room target layout")
             record("balloon-whole-floating-envelopes-clear-furniture", BalloonChallenge.origins().all(BalloonChallenge::placementClear) && total > 0,
                 "Every target's envelope lies over measured triangles and clears native furniture casts")
             val beforeCenters = BalloonChallenge.centers()
@@ -49,6 +71,12 @@ internal object BalloonSelfChecks {
             val plane = checkNotNull(GameplayManager.getCurrentPlane())
             val tx = checkNotNull(plane.components[TransformComponent::class.java])
             val comp = checkNotNull(plane.components[PaperPlaneComponent::class.java])
+            val trail = checkNotNull(plane.components[ParticleComponent::class.java])
+            record("flight-trail-disables-default-white-particle-sprites", !trail.isSubSimulationEnabled &&
+                !trail.mainSimulation.isVisible &&
+                trail.isMainSimulationEnabled && trail.blendingMode == ParticleBlendingMode.ALPHA &&
+                trail.mainSimulation.material.colorMode == ParticleColorMode.MULTIPLY,
+                "Default main/sub particle sprites are hidden; visible motion uses measured line segments")
             fun approach(): Pair<Vector3,Vector3> {
                 val centers=(BalloonChallenge.routeCenters()+BalloonChallenge.centers()).distinct()
                 for(center in centers) {
@@ -74,6 +102,7 @@ internal object BalloonSelfChecks {
             record("held-aircraft-cannot-pop-balloons", GameState.currentBalloonsPopped == 0 && BalloonChallenge.count() == total,
                 "Moving a held aircraft through a target earns no score")
             val coins = GameState.coins
+            val contactFlashes = GameplayManager.activeCollisionFlashCount()
             tx.quaternion = Quat(Vector3.UP,kotlin.math.atan2(-firstDirection.x,-firstDirection.z))
             tx.position = first - firstDirection*0.35f - tx.quaternion.rotateVector(NoseContact.offset(comp.planeType))
             comp.isBeingHeld = false; comp.velocity = firstDirection*2f
@@ -90,6 +119,9 @@ internal object BalloonSelfChecks {
                 BalloonChallenge.fragmentCount() >= 16 && BalloonChallenge.lastPopAudioValid &&
                 BalloonChallenge.lastPopAudioPosition?.let { (it-first).length() < 0.08f } == true,
                 "Burst=${BalloonChallenge.effectCount()} fragments=${BalloonChallenge.fragmentCount()} validAudio=${BalloonChallenge.lastPopAudioValid}")
+            record("balloon-pop-does-not-create-filled-contact-flash", GameplayManager.activeCollisionFlashCount() == contactFlashes &&
+                BalloonChallenge.fragmentCount() >= 16,
+                "An actual native balloon pop keeps colored confetti and audio without the filled furniture flash")
             BalloonChallenge.sweep(plane, first + firstDirection*0.03f, first - firstDirection*0.03f)
             record("same-balloon-counts-once", GameState.currentBalloonsPopped == 1 && GameState.currentBalloonScore == 10,
                 "Repeated nose segment through the destroyed target does not count again")
@@ -126,10 +158,19 @@ internal object BalloonSelfChecks {
             record("new-flight-resets-pops-keeps-last-result", GameState.currentBalloonsPopped == 0 &&
                 GameState.currentBalloonScore == 0 && GameState.lastBalloonScore == 30,
                 "Fresh aircraft resets current score while retaining last result")
+            record("respawn-refills-popped-balloons-without-layout-rebuild", BalloonChallenge.targetIds() == originalIds &&
+                BalloonChallenge.origins() == originalOrigins && BalloonChallenge.count() == total &&
+                BalloonChallenge.root.getChildren().filter { it.id in originalIds }.all { balloon ->
+                    balloon.getChildren().all { it.components[ModelComponent::class.java]?.isVisible == true }
+                }, "Popped targets become visible in place; surviving balloons keep native entity IDs and positions")
             delay(1000)
             record("balloon-pop-effects-clean-up-and-stay-visual", BalloonChallenge.effectCount() == 0 &&
                 BalloonChallenge.fragmentCount() == 0 && BalloonChallenge.purelyVisual(),
                 "All confetti, flash and audio hosts cleaned after750ms")
+            BalloonChallenge.clearTargets()
+            record("room-reset-clears-pooled-balloon-entities", BalloonChallenge.count() == 0 &&
+                BalloonChallenge.targetIds().isEmpty() && BalloonChallenge.root.getChildrenCount() == 0,
+                "The room reset cleanup removes all pooled targets and arrows from the native scene")
         } finally {
             BalloonChallenge.enabledInSelfTest = false
             BalloonChallenge.clearTargets()

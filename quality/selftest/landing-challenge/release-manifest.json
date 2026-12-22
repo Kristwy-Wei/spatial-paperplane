@@ -3,6 +3,7 @@
   "SelfTestServiceAbsentFromDex": true,
   "SoakSessionAbsentFromDex": true,
   "BalloonSelfChecksAbsentFromDex": true,
+  "AimSelfChecksAbsentFromDex": true,
   "AirRingSelfChecksAbsentFromDex": true,
   "NoseSelfChecksAbsentFromDex": true,
   "InputIntentSelfChecksAbsentFromDex": true,

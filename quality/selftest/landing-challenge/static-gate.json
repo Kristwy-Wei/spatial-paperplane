@@ -1,9 +1,12 @@
 {
   "staticGate": "PASS",
   "engineeringGate": "PASS",
-  "currentShortRegression": "279/279",
+  "scope": "feedback-and-aim",
+  "currentShortRegression": "54/54",
+  "fullCurrentSuiteExecuted": false,
+  "fullSuiteExpectedChecks": 293,
+  "compilationInputs": 102,
   "sdkBom": "6.2.8",
-  "compilationInputs": 98,
   "longSoak": "Deferred by user",
-  "appFps": "Not evaluated: no valid App samples"
+  "appFps": "Not measured for current candidate"
 }

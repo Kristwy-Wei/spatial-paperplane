@@ -58,7 +58,8 @@ def validate_ricochet(root, args):
     require(runtime["passed"] and runtime["counts"]["error"] == 0 and
             runtime["coverage"]["discoveredComponents"] > 0 and not runtime["snapshot"]["truncated"],
             "Missing or failed current runtime audit")
-    print(json.dumps({"engineeringGate": "PASS", "shortRegression": f"{expected}/{expected}", "competitionReady": False,
+    print(json.dumps({"engineeringGate": "PASS", "shortRegression": f"{expected}/{expected}",
+                      "scope": summary.get("regressionScope", "full-regression"), "competitionReady": False,
                       "longSoak": summary["longSoak"], "unverified": summary["unverified"]},
                      ensure_ascii=False, indent=2))
 
